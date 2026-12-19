@@ -123,14 +123,14 @@ class TeacherModelManager(private val context: Context) {
 }
 
 /**
- * Local language model through llama.cpp. The native library "madar_llama" (JNI: nativeLoad / nativeGenerate /
+ * Local language model through llama.cpp. The native library "madarestan_llama" (JNI: nativeLoad / nativeGenerate /
  * nativeFree) is not part of this build, so [isReady] is false and the teacher runs in light mode. The model is
  * loaded lazily on the first request and freed in [close].
  */
 class LlamaCppModel(private val models: TeacherModelManager) : LocalLanguageModel {
     private var handle = 0L
     private val lock = Mutex()
-    private val libOk: Boolean by lazy { runCatching { System.loadLibrary("madar_llama") }.isSuccess }
+    private val libOk: Boolean by lazy { runCatching { System.loadLibrary("madarestan_llama") }.isSuccess }
     @Volatile private var loadFailed = false
     @Volatile private var lastMs = 0L
 

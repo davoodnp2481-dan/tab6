@@ -225,7 +225,8 @@ private fun LibraryVisual(bench: Boolean, hl: String?) {
     val groups = listOf(
         "ریل و داکت" to listOf(Tile("rail", "ریل DIN", R.drawable.cab_rail), Tile("duct", "داکت", R.drawable.cab_duct)),
         "حفاظت" to listOf(Tile("mcb1", "مینیاتوری ۱پل", R.drawable.cab_mcb1on), Tile("mcb3", "مینیاتوری ۳پل", R.drawable.cab_mcb3on), Tile("rcd", "محافظ جان", R.drawable.cab_rcdon)),
-        "فرمان و قدرت" to listOf(Tile("contactor", "کنتاکتور", R.drawable.cab_contactor), Tile("start", "استارت", R.drawable.pic_pb_start), Tile("stop", "استپ", R.drawable.pic_pb_stop)),
+        "فرمان و قدرت" to listOf(Tile("contactor", "کنتاکتور", R.drawable.cab_contactor)),
+        "شستی و چراغ سیگنال" to listOf(Tile("bstart", "شستی‌های استارت", R.drawable.cab_bxstart), Tile("bstop", "شستی‌های استپ", R.drawable.cab_bxstop)),
         (if (bench) "کلید و لامپ ساختمانی" else "بار و ابزار") to
             (if (bench) listOf(Tile("sw1", "کلید تک‌پل", R.drawable.cab_swa), Tile("bulb", "لامپ و سرپیچ", R.drawable.cab_bulb))
             else listOf(Tile("motor", "موتور سه‌فاز", R.drawable.motor_3ph), Tile("cap", "خازن", R.drawable.cab_cap))),

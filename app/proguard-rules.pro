@@ -7,3 +7,4 @@
 -keepclassmembers class com.industrial.simulator.** { *** Companion; }
 -keepclasseswithmembers class com.industrial.simulator.** { kotlinx.serialization.KSerializer serializer(...); }
 -keepclassmembers enum com.industrial.simulator.model.** { *; }
+-keepclassmembers enum com.industrial.simulator.** { *; }

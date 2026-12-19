@@ -20,8 +20,8 @@ object RealisticAssets {
     fun load(ctx: Context) {
         if (hasImages) return
         val r = ctx.resources
-        motor1 = BitmapFactory.decodeResource(r, R.drawable.motor_1ph)?.asImageBitmap()
-        motor3 = BitmapFactory.decodeResource(r, R.drawable.motor_3ph)?.asImageBitmap()
+        motor1 = BitmapFactory.decodeResource(r, R.drawable.ed_motor_1ph)?.asImageBitmap()
+        motor3 = BitmapFactory.decodeResource(r, R.drawable.ed_motor_3ph)?.asImageBitmap()
         val ids = mapOf(
             "mcb1" to R.drawable.pic_mcb1, "mcb3" to R.drawable.pic_mcb3, "mccb3" to R.drawable.pic_mccb3,
             "timer" to R.drawable.pic_timer,

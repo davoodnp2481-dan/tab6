@@ -102,14 +102,19 @@ class NewPartsTest {
         assertTrue("dark", "3" in run(c, setOf("2")).coilsOn)
     }
 
-    @Test fun capacitorLetsThreePhaseMotorRunOnSinglePhase() {
-        fun cab(withCap: Boolean): Cabinet {
-            var c = bench(Kind.MOTOR to 0, Kind.CAP to 0).connect(1, "L1", 2, "U").connect(1, "N", 2, "V")
-            if (withCap) c = c.connect(3, "a", 2, "U").connect(3, "b", 2, "W")
+    @Test fun capacitorDecidesDirectionOfDeltaMotorOnSinglePhase() {
+        fun cab(cap: String?): Cabinet {
+            var c = bench(Kind.MOTOR to 0, Kind.CAP to 0)
+                .connect(2, "U1", 2, "W2").connect(2, "V1", 2, "U2").connect(2, "W1", 2, "V2")
+                .connect(1, "L1", 2, "U1").connect(1, "N", 2, "V1")
+            if (cap != null) c = c.connect(3, "a", 2, "W1").connect(3, "b", 2, cap)
             return c
         }
-        assertTrue((run(cab(true), emptySet()).motorDir["2"] ?: 0) != 0)
-        assertEquals(0, run(cab(false), emptySet()).motorDir["2"] ?: 0)
+        assertEquals(0, run(cab(null), emptySet()).motorDir["2"] ?: 0)
+        val toPhase = run(cab("U1"), emptySet()).motorDir["2"] ?: 0
+        val toNeutral = run(cab("V1"), emptySet()).motorDir["2"] ?: 0
+        assertTrue(toPhase != 0 && toNeutral != 0)
+        assertEquals(-toPhase, toNeutral)
     }
 
     @Test fun bellPushIsClosedOnlyWhileHeld() {

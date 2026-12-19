@@ -84,7 +84,7 @@ class BrainTest {
     @Test fun newStudentIsGreetedReturningStudentGetsHistory() {
         val rig = Kit.Rig()
         val r = rig.brain.onEvent(ev2(EventType.SESSION_START, rig.clock.t), null, emptyList(), null)
-        assertTrue(r.speak); assertEquals(Reaction.GREETING, r.reaction); assertTrue(r.text.contains("مدارآزما"))
+        assertTrue(r.speak); assertEquals(Reaction.GREETING, r.reaction); assertTrue(r.text.contains("مدارستان"))
         repeat(3) { rig.memory.recordMistake("no_nc") }
         rig.clock.t += 5 * 86_400_000L
         val r2 = Kit.Rig(store = rig.store, clock = rig.clock).brain.onEvent(ev2(EventType.SESSION_START, rig.clock.t), null, emptyList(), null)

@@ -54,7 +54,7 @@ fun SplashScreen() {
                         .background(Brush.radialGradient(listOf(Amber.copy(alpha = 0.55f), Color.Transparent)), CircleShape)
                 )
                 Image(
-                    painterResource(R.drawable.logo), null,
+                    painterResource(R.drawable.logo_app), null,
                     Modifier.size(150.dp).graphicsLayer {
                         val s = 0.45f + 0.55f * logo.value
                         scaleX = s; scaleY = s; alpha = logo.value; rotationZ = (1f - logo.value) * -25f

@@ -95,6 +95,7 @@ internal fun helpInsulation(name: String): Triple<Color, Color, Color> = when (n
     "black" -> Triple(Color(0xFF000000), Color(0xFF2B2B2F), Color(0xFF606066))
     "grey" -> Triple(Color(0xFF5E6166), Color(0xFFA5A8AC), Color(0xFFD6D8DB))
     "blue" -> Triple(Color(0xFF083A80), Color(0xFF1469E1), Color(0xFF5A9CF5))
+    "green" -> Triple(Color(0xFF0B4A1E), Color(0xFF2E9E4A), Color(0xFF7FD695))
     "orange" -> Triple(Color(0xFF8A3B00), Color(0xFFFF8F00), Color(0xFFFFC04D))
     "pe" -> Triple(Color(0xFF1B5A1E), Color(0xFFFAD700), Color(0xFF1E9632))
     else -> Triple(Color(0xFF8A0009), Color(0xFFE60A14), Color(0xFFFF5A60))
@@ -220,8 +221,8 @@ object HelpBoard {
 
     private val mcb = part("mcb", Kind.MCB3, R.drawable.cab_mcb3on, 60f, 75f)
     private val k = part("k", Kind.CONTACTOR, R.drawable.cab_contactor, 60f, 277f)
-    private val stop = part("stop", Kind.STOP, R.drawable.pic_pb_stop, 255f, 265f, stretch = false)
-    private val start = part("start", Kind.START, R.drawable.pic_pb_start, 320f, 265f, stretch = false)
+    private val stop = part("stop", Kind.BSTOP, R.drawable.cab_bxstop, 270f, 215f, stretch = false)
+    private val start = part("start", Kind.BSTART, R.drawable.cab_bxstart, 270f, 300f, stretch = false)
     private val nbar = part("nbar", Kind.NBAR, R.drawable.cab_nbar, 100f, 465f)
     private val gland = SItem("gland", 320f, 466f, 60f, 34f, kind = Kind.GLAND, res = R.drawable.cab_gland,
         pins = mapOf("L1" to Offset(330f, 466f), "L2" to Offset(340f, 466f), "L3" to Offset(350f, 466f)))
@@ -264,15 +265,20 @@ object HelpBoard {
             add(w("p2", "mcb", "6", "k", "5", "grey", Step.V(226f), Step.H(x(k, "5"))))
         }
         if ("p3" in show) {
-            add(w("p3", "k", "2", "motor", "U", "brown", Step.V(424f), Step.H(33f), Step.V(304f), Step.H(x(motor, "U"))))
-            add(w("p3", "k", "4", "motor", "V", "black", Step.V(430f), Step.H(27f), Step.V(311f), Step.H(x(motor, "V"))))
-            add(w("p3", "k", "6", "motor", "W", "grey", Step.V(436f), Step.H(21f), Step.V(318f), Step.H(x(motor, "W"))))
+            add(w("p3", "k", "2", "motor", "U1", "brown", Step.V(424f), Step.H(33f), Step.V(304f), Step.H(x(motor, "U1"))))
+            add(w("p3", "k", "4", "motor", "V1", "black", Step.V(430f), Step.H(27f), Step.V(311f), Step.H(x(motor, "V1"))))
+            add(w("p3", "k", "6", "motor", "W1", "grey", Step.V(436f), Step.H(21f), Step.V(318f), Step.H(x(motor, "W1"))))
+        }
+        if ("p3" in show) {
+            add(w("d", "motor", "U1", "motor", "W2", "green", Step.V(y(motor, "U1") - 16f), Step.H(x(motor, "W2") - 10f), Step.V(y(motor, "W2"))))
+            add(w("d", "motor", "V1", "motor", "U2", "green", Step.V(y(motor, "V1") - 12f), Step.H(x(motor, "U2") - 6f), Step.V(y(motor, "U2"))))
+            add(w("d", "motor", "W1", "motor", "V2", "green", Step.V(y(motor, "W1") - 8f), Step.H(x(motor, "V2") + 6f), Step.V(y(motor, "V2"))))
         }
         if ("c1" in show) add(w("c1", "mcb", "2", "stop", "11", "brown", Step.V(206f), Step.H(x(stop, "11"))))
-        if ("c2" in show) add(w("c2", "stop", "12", "start", "13", "red", Step.V(312f), Step.H(302f), Step.V(250f), Step.H(x(start, "13"))))
-        if ("c3" in show) add(w("c3", "start", "14", "k", "A1", "red", Step.V(372f), Step.H(48f), Step.V(y(k, "A1"))))
-        if ("c4" in show) add(w("c4", "stop", "12", "k", "13", "red", Step.V(318f), Step.H(122f), Step.V(y(k, "13"))))
-        if ("c5" in show) add(w("c5", "k", "14", "start", "14", "red", Step.H(120f), Step.V(342f), Step.H(x(start, "14"))))
+        if ("c2" in show) add(w("c2", "stop", "12", "start", "13", "red", Step.V(276f), Step.H(x(start, "13"))))
+        if ("c3" in show) add(w("c3", "start", "14", "k", "A1", "red", Step.V(374f), Step.H(48f), Step.V(y(k, "A1"))))
+        if ("c4" in show) add(w("c4", "stop", "12", "k", "13", "red", Step.V(290f), Step.H(122f), Step.V(y(k, "13"))))
+        if ("c5" in show) add(w("c5", "k", "14", "start", "14", "red", Step.H(120f), Step.V(388f), Step.H(x(start, "14"))))
         if ("c6" in show) add(w("c6", "k", "A2", "nbar", "N1", "blue", Step.V(392f), Step.H(x(nbar, "N1"))))
     }
 }

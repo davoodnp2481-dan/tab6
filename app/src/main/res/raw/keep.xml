@@ -1,1 +1,1 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/cab_*" />
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/cab_*,@drawable/pic_*,@drawable/motor_*,@drawable/ed_*,@drawable/logo_*" />

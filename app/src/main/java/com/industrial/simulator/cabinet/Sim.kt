@@ -71,8 +71,9 @@ private fun Cabinet.resolveEnd(id: Int, n: String, stopped: Set<Int>, mk: (Strin
         }
         // a held STOP button separates terminal 96 from the relay's closed contact
         Kind.THERMAL -> if (n == "96" && id in stopped) TerminalRef(comp("x$id", "X$id", "terminal"), "1") else TerminalRef(comp("$id", "F$id", "thermal_unit"), n)
-        Kind.MOTOR -> TerminalRef(comp("$id", "M$id", "motor3"), n)
-        Kind.MOTOR1 -> TerminalRef(comp("$id", "M$id", "motor1"), n)
+        // the three-phase motor has the real six-terminal box (star / delta); the single-phase one has L, N and PE
+        Kind.MOTOR -> TerminalRef(comp("$id", "M$id", "motor3_6"), n)
+        Kind.MOTOR1 -> TerminalRef(comp("$id", "M$id", "motor1"), when (n) { "L" -> "U1"; "N" -> "U2"; else -> n })
         Kind.TIMER -> when (n) {
             "N" -> TerminalRef(mk("$id", "T$id", "timer_unit", timer(i)), "A2")
             "PH" -> TerminalRef(mk("$id", "T$id", "timer_unit", timer(i)), "A1")

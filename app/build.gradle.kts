@@ -11,24 +11,24 @@ android {
     namespace = "com.industrial.simulator"
     compileSdk = 34
 
-    // One fixed signing key (app/debug.keystore) so every new APK installs as an UPDATE
-    // over the previous one, without uninstalling.
+    // Fixed debug key (app/debug.keystore) so every debug APK installs as an update over the previous one.
+    // This key is for test builds only; store releases are signed with the private release key (see below).
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            storePassword = "9e46IXVeDhywGA0dpKHR"
+            keyAlias = "madarestandebug"
+            keyPassword = "9e46IXVeDhywGA0dpKHR"
         }
     }
 
     defaultConfig {
-        applicationId = "ir.madarazma.app"   // permanent after the first store upload
+        applicationId = "ir.madarestan.app"   // permanent after the first store upload
         minSdk = 26
         targetSdk = 34
-        // Always increases with every build (minutes since 1970), as required for updates.
-        versionCode = (System.currentTimeMillis() / 60000L).toInt()
-        versionName = "3.4.0"
+        // Store builds pass -PappVersionCode=<n> (always increasing); local/debug builds use minutes since 1970.
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: (System.currentTimeMillis() / 60000L).toInt()
+        versionName = "1.0.0"
         if (withLlama) {
             ndk { abiFilters += listOf("arm64-v8a") }
             externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
@@ -56,7 +56,8 @@ android {
             isMinifyEnabled = true                // R8: smaller APK and obfuscated code
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+            // Without the private release key the release build stays UNSIGNED (never signed with the debug key).
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

@@ -11,8 +11,6 @@ import com.industrial.simulator.R
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -64,39 +62,47 @@ fun StartScreen(
         return
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(Color(0xFFF2F5F8)),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    var showOpen by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFF2F5F8)).systemBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(Color(0xFF135D8C), Color(0xFF0B3550))), RoundedCornerShape(24.dp))
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(painterResource(R.drawable.logo), null, Modifier.size(72.dp))
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(AppInfo.NAME, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("آزمایشگاه آموزشی تابلوهای برق صنعتی", color = Color(0xFFD5E6F2), fontSize = 14.sp)
-                }
-            }
+        Column(
+            Modifier.fillMaxWidth().weight(1.5f).background(Color.Black, RoundedCornerShape(22.dp)).padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Image(painterResource(R.drawable.logo_app), null, Modifier.weight(1f, fill = false).aspectRatio(1f))
+            Text(AppInfo.NAME, color = Color(0xFFFFC107), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("آزمایشگاه آموزشی برق", color = Color(0xFFD5E6F2), fontSize = 14.sp)
         }
-        item { HomeCard(Icons.Filled.Dashboard, "کارگاه برق", "تابلو برق یا میز کار", Color(0xFF6A4C93)) { showCabinet = true } }
-        item { HomeCard(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش و ارزیابی روی میز کار", Color(0xFFB23A48)) { showLessons = true } }
-        item { HomeCard(Icons.Filled.Add, "طراحی و شبیه‌سازی", "ساخت مدار فرمان و قدرت", Color(0xFFE67E00)) { showNew = true } }
-        item { HomeCard(Icons.Filled.Description, "پروژه‌های آموزشی", "مدارهای آمادهٔ راه‌اندازی موتور", Color(0xFF135D8C)) { showSamples = true } }
-        item { HomeCard(Icons.Filled.FolderOpen, "باز کردن پروژه", "ادامهٔ کار ذخیره‌شده", Color(0xFF546E7A), onOpen) }
-        if (recents.isNotEmpty()) {
-            item { Text("پروژه‌های اخیر", fontWeight = FontWeight.Bold, color = Color(0xFF37474F)) }
-            items(recents) { r -> HomeCard(Icons.Filled.Description, r.name, com.industrial.simulator.project.describeLocation(r.uri), Color(0xFF78909C)) { onOpenRecent(r) } }
+        HomeCard(Icons.Filled.Dashboard, "کارگاه برق", "تابلو برق یا میز کار", Color(0xFF6A4C93), Modifier.weight(1f)) { showCabinet = true }
+        HomeCard(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش و ارزیابی روی میز کار", Color(0xFFB23A48), Modifier.weight(1f)) { showLessons = true }
+        HomeCard(Icons.Filled.Add, "طراحی و شبیه‌سازی", "ساخت مدار فرمان و قدرت", Color(0xFFE67E00), Modifier.weight(1f)) { showNew = true }
+        HomeCard(Icons.Filled.Description, "پروژه‌های آموزشی", "مدارهای آمادهٔ راه‌اندازی موتور", Color(0xFF135D8C), Modifier.weight(1f)) { showSamples = true }
+        HomeCard(Icons.Filled.FolderOpen, "باز کردن پروژه", if (recents.isEmpty()) "ادامهٔ کار ذخیره‌شده" else "ادامهٔ کار ذخیره‌شده و پروژه‌های اخیر", Color(0xFF546E7A), Modifier.weight(1f)) {
+            if (recents.isEmpty()) onOpen() else showOpen = true
         }
-        item { HomeCard(Icons.Filled.Info, "راهنمایی", "معرفی ساده‌ی همه‌ی بخش‌ها و روش کار با آن‌ها", Color(0xFF2E7D32)) { showParts = true } }
-        item { TextButton({ showAbout = true }, Modifier.fillMaxWidth()) { Text("درباره برنامه") } }
+        HomeCard(Icons.Filled.Info, "راهنمایی", "معرفی ساده‌ی همه‌ی بخش‌ها و روش کار با آن‌ها", Color(0xFF2E7D32), Modifier.weight(1f)) { showParts = true }
+        TextButton({ showAbout = true }, Modifier.fillMaxWidth()) { Text("درباره برنامه") }
     }
 
+    if (showOpen) AlertDialog(
+        onDismissRequest = { showOpen = false },
+        title = { Text("باز کردن پروژه") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("پروژه‌های اخیر", fontWeight = FontWeight.Bold, color = Color(0xFF37474F))
+                recents.forEach { r ->
+                    Column(Modifier.fillMaxWidth().clickable { showOpen = false; onOpenRecent(r) }.padding(vertical = 6.dp)) {
+                        Text(r.name, fontWeight = FontWeight.Bold)
+                        Text(com.industrial.simulator.project.describeLocation(r.uri), fontSize = 12.sp, color = Color(0xFF607D8B))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ showOpen = false; onOpen() }) { Text("انتخاب فایل از حافظه") } },
+        dismissButton = { TextButton({ showOpen = false }) { Text("بستن") } },
+    )
     if (showNew) NewProjectDialog({ showNew = false }) { n, m -> showNew = false; onNew(n, m) }
     if (showAbout) AboutDialog { showAbout = false }
     if (showSamples) SampleDialog({ showSamples = false }) { showSamples = false; onSample(it) }
@@ -104,14 +110,14 @@ fun StartScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeCard(icon: ImageVector, title: String, desc: String, tint: Color, onClick: () -> Unit) {
-    Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(34.dp))
-            Spacer(Modifier.width(16.dp))
+private fun HomeCard(icon: ImageVector, title: String, desc: String, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(onClick, modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(14.dp))
             Column {
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1C2B36))
-                Text(desc, fontSize = 13.sp, color = Color(0xFF607D8B))
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1C2B36), maxLines = 1)
+                Text(desc, fontSize = 12.sp, color = Color(0xFF607D8B), maxLines = 1)
             }
         }
     }

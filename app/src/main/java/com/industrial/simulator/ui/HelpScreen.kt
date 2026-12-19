@@ -98,7 +98,7 @@ private fun HelpIndex(
         ) {
             IconButton(onBack) { Icon(Icons.Filled.ArrowForward, "بازگشت", tint = Color.White) }
             Column(Modifier.weight(1f)) {
-                Text("راهنمای مدارآزما", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("راهنمای مدارستان", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("آموزش قدم‌به‌قدم، از صفر تا شبیه‌سازی", color = Color(0xFFDCEFDC), fontSize = 12.sp)
             }
         }

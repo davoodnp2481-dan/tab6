@@ -407,6 +407,9 @@ object SimulationEngine {
         fun isLatched(id: String) = id in ctx.latched
         fun labelsOf(c: String, t: String): Set<String> = labels[find(TerminalRef(c, t))] ?: emptySet()
         fun allNets(): Collection<Set<String>> = labels.values
+        /** The same circuit with every run capacitor taken out (shows which terminal the capacitor really hangs on). */
+        fun withoutCaps() = Nets(project, ctx, project.components.filter { it.type == "cap_run" }.map { it.id }.toSet())
+        fun find0(t: TerminalRef) = find(t)
     }
 
     private fun voltageAcross(n: Nets, id: String, a: String, b: String): Float =
@@ -439,6 +442,33 @@ object SimulationEngine {
         return if (Math.abs(cross) < 1.0) 0 else if (cross < 0) 1 else -1
     }
 
+    /**
+     * Three-phase motor on a single-phase supply (delta, run capacitor): the winding corner without L or N is fed through
+     * the capacitor. Capacitor between that corner and L turns the motor one way, between it and N the other way.
+     * Returns +1 / -1, or null when the motor is not connected this way.
+     */
+    private fun steinmetz(c: Component, n: Nets): Int? {
+        val open = n.withoutCaps()
+        fun f(t: String) = open.find0(TerminalRef(c.id, t))
+        if (f("U1") != f("W2") || f("V1") != f("U2") || f("W1") != f("V2")) return null           // delta jumpers
+        val corner = listOf(f("U1"), f("V1"), f("W1"))
+        if (corner.distinct().size != 3) return null
+        val lab = listOf("U1", "V1", "W1").map { open.labelsOf(c.id, it) }
+        val nc = lab.indexOfFirst { "N" in it }
+        val lc = lab.indexOfFirst { l -> l.any { it == "L" || it == "L1" || it == "L2" || it == "L3" } }
+        if (nc < 0 || lc < 0 || nc == lc) return null
+        val z = (0..2).first { it != nc && it != lc }
+        for (k in n.project.components) {
+            if (k.type != "cap_run") continue
+            val a = corner.indexOf(open.find0(TerminalRef(k.id, "1")))
+            val b = corner.indexOf(open.find0(TerminalRef(k.id, "2")))
+            if (a < 0 || b < 0 || a == b || (a != z && b != z)) continue
+            val other = if (a == z) b else a
+            return if (other == lc) 1 else -1
+        }
+        return null
+    }
+
     /** Motor state from the REAL winding voltages (star/delta, reduced voltage, missing phase, DC braking). */
     private fun motorMode(c: Component, n: Nets): MM {
         fun v(t: String) = n.volt(c.id, t)
@@ -465,6 +495,7 @@ object SimulationEngine {
                 }
             }
             "motor3_6" -> {
+                steinmetz(c, n)?.let { return MM(run = true, dir = it, ratio = 0.9f) }
                 val r = listOf("U", "V", "W").map { ((v("${it}1") - v("${it}2")).abs() / 380.0).toFloat() }
                 val d = sequence(v("U1"), v("V1"))
                 when {

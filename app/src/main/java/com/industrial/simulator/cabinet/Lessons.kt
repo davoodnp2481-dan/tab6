@@ -7,19 +7,19 @@ import com.industrial.simulator.simulation.SimulationEngine
 enum class Lesson(val title: String, val problem: String, val goal: String, val steps: String) {
     JOG("۱. کنترل لحظه‌ای کنتاکتور", "دستگاه فقط تا وقتی دست روی شستی است باید کار کند.",
         "شناخت بوبین A1-A2 و کنتاکت باز شستی",
-        "فاز کابل به ۱ مینیاتوری\n۲ مینیاتوری به ۱۳ استارت\n۱۴ استارت به A1\nA2 به شینهٔ نول"),
+        "فاز کابل به ۱ مینیاتوری\n۲ مینیاتوری به ۱۳ شستی‌های استارت\n۱۴ شستی‌های استارت به A1\nA2 به شینهٔ نول"),
     HOLD("۲. راه‌اندازی دائم (خودنگهدار)", "موتور باید با یک بار فشردن استارت روشن بماند و با استپ خاموش شود.",
         "کنتاکت خودنگهدار 13-14 و شستی استپ",
-        "فاز کابل به ۱ مینیاتوری\n۲ مینیاتوری به ۱۱ استپ\n۱۲ استپ به ۱۳ استارت\n۱۴ استارت به A1\nکنتاکت 13-14 کنتاکتور موازی استارت\nA2 به شینهٔ نول"),
+        "فاز کابل به ۱ مینیاتوری\n۲ مینیاتوری به ۱۱ شستی‌های استپ\n۱۲ شستی‌های استپ به ۱۳ شستی‌های استارت\n۱۴ شستی‌های استارت به A1\nکنتاکت 13-14 کنتاکتور موازی استارت\nA2 به شینهٔ نول"),
     THERMAL("۳. خودنگهدار با حفاظت بی‌متال", "هنگام اضافه‌بار، کنتاکتور باید قطع شود.",
         "کاربرد کنتاکت بسته 95-96",
         "مانند مدار خودنگهدار، ولی کنتاکت 95-96 بی‌متال را سری با استپ قرار دهید."),
     STATIONS("۴. فرمان از دو ایستگاه", "دستگاه باید از دو محل روشن و خاموش شود.",
         "استپ‌ها سری و استارت‌ها موازی",
-        "دو استپ را پشت سر هم (سری) ببندید.\nدو استارت و کنتاکت 13-14 را موازی کنید."),
+        "ایستگاه اول ستون اول و ایستگاه دوم ستون دوم جعبه‌ها است (استپ ۱۱-۱۲ و ۲۱-۲۲، استارت ۱۳-۱۴ و ۲۳-۲۴).\nدو استپ را پشت سر هم (سری) ببندید.\nدو استارت و کنتاکت 13-14 را موازی کنید."),
     INTERLOCK("۵. اینترلاک دو کنتاکتور (فرمان چپ‌گرد و راست‌گرد)", "دو کنتاکتور هرگز نباید همزمان وصل شوند.",
         "کنتاکت بستهٔ 21-22 کنتاکت کمکی",
-        "استپ مشترک، سپس برای هر کنتاکتور یک مدار خودنگهدار.\nدر مسیر بوبین هر کنتاکتور، 21-22 کنتاکتور دیگر را سری کنید.\nاستارت چپ برای کنتاکتور چپ و استارت راست برای کنتاکتور راست است.");
+        "استپ مشترک (۱۱-۱۲)، سپس برای هر کنتاکتور یک مدار خودنگهدار.\nدر مسیر بوبین هر کنتاکتور، 21-22 کنتاکتور دیگر را سری کنید.\nستون اول استارت (۱۳-۱۴) برای کنتاکتور چپ و ستون دوم (۲۳-۲۴) برای کنتاکتور راست است.");
 
     val parts get() = start().items.filter { it.kind != Kind.RAIL && it.kind != Kind.DUCT }.groupBy { it.kind.title }
         .map { "${it.key} × ${it.value.size}" }.joinToString("، ")
@@ -41,10 +41,9 @@ enum class Lesson(val title: String, val problem: String, val goal: String, val 
             if (this == THERMAL) put(Kind.THERMAL, x + 1, 341, host = k)
             if (this == INTERLOCK) put(Kind.AUX, x + 10, 300, host = k)
         }
-        put(Kind.STOP, 255, 265)
-        put(Kind.START, 320, 265)
-        if (this == STATIONS) { put(Kind.STOP, 255, 335); put(Kind.START, 320, 335) }
-        if (this == INTERLOCK) put(Kind.START, 320, 335)
+        // push-button boxes on the bench: the stop box and the start box (one column per station)
+        if (this != JOG) put(Kind.BSTOP, 430, 80)
+        put(Kind.BSTART, 580, 80)
         put(Kind.NBAR, 100, 430)
         put(Kind.GLAND, 320, 440, cable = 1)
         return Cabinet(width = 1000, height = 480, bench = true, items = items)
@@ -58,8 +57,9 @@ fun Cabinet.assess(lesson: Lesson): List<Check> {
     val project = toProject()
     fun ids(kind: Kind) = items.filter { it.kind == kind }.sortedBy { it.id }.map { "${it.id}" }
     val k = ids(Kind.CONTACTOR)
-    val s = ids(Kind.START)
-    val p = ids(Kind.STOP)
+    // a push-button column is a key: "g<col>" = start contacts (NO), "s<col>" = stop contacts (NC)
+    val s = ids(Kind.BSTART).firstOrNull()?.let { listOf("${it}g0", "${it}g1") }.orEmpty()
+    val p = ids(Kind.BSTOP).firstOrNull()?.let { listOf("${it}s0", "${it}s1") }.orEmpty()
     var last: SimResult? = null
     var burnt = emptySet<String>()
     var shorted = false
@@ -131,7 +131,7 @@ fun Cabinet.injectFault(lesson: Lesson): Cabinet? {
     if (assess(lesson).any { !it.passed }) return null
     val parts = wires.flatMap { listOf(it.a, it.b) }.toSet()
     val faults = wires.indices.map { n -> copy(wires = wires.mapIndexed { i, l -> if (i == n) l.copy(broken = true) else l }) } +
-        items.filter { it.id in parts && it.kind in listOf(Kind.CONTACTOR, Kind.START, Kind.STOP, Kind.MCB1, Kind.MCB3, Kind.THERMAL, Kind.AUX) }
+        items.filter { it.id in parts && it.kind in listOf(Kind.CONTACTOR, Kind.BSTART, Kind.BSTOP, Kind.MCB1, Kind.MCB3, Kind.THERMAL, Kind.AUX) }
             .map { p -> copy(items = items.map { if (it.id == p.id) it.copy(dead = true) else it }) }
     return faults.shuffled().firstOrNull { it.assess(lesson).any { c -> !c.passed } }
 }
@@ -181,19 +181,19 @@ class GuideStep(val text: String, val targets: List<HighlightTarget>)
 private class W(val k1: Kind, val t1: String, val k2: Kind, val t2: String, val i1: Int = 0, val i2: Int = 0)
 
 private fun Lesson.solution(): List<W> {
-    val g = Kind.GLAND; val q = Kind.MCB1; val c = Kind.CONTACTOR; val sp = Kind.STOP; val st = Kind.START; val n = Kind.NBAR; val th = Kind.THERMAL; val ax = Kind.AUX
+    val g = Kind.GLAND; val q = Kind.MCB1; val c = Kind.CONTACTOR; val sp = Kind.BSTOP; val st = Kind.BSTART; val n = Kind.NBAR; val th = Kind.THERMAL; val ax = Kind.AUX
     return when (this) {
         Lesson.JOG -> listOf(W(g, "L", q, "1"), W(q, "2", st, "13"), W(st, "14", c, "A1"), W(c, "A2", n, "N1"))
         Lesson.HOLD -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(st, "14", c, "A1"), W(c, "A2", n, "N1"),
             W(sp, "12", c, "13"), W(c, "14", st, "14"))
         Lesson.THERMAL -> listOf(W(g, "L", q, "1"), W(c, "A2", n, "N1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(st, "14", th, "95"),
             W(th, "96", c, "A1"), W(sp, "12", c, "13"), W(c, "14", th, "95"))
-        Lesson.STATIONS -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", sp, "11", 0, 1), W(sp, "12", st, "13", 1, 0),
-            W(st, "14", c, "A1"), W(st, "13", st, "13", 1, 0), W(st, "14", st, "14", 1, 0), W(sp, "12", c, "13", 1, 0),
+        Lesson.STATIONS -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", sp, "21"), W(sp, "22", st, "13"),
+            W(st, "14", c, "A1"), W(st, "13", st, "23"), W(st, "14", st, "24"), W(sp, "22", c, "13"),
             W(c, "14", st, "14"), W(c, "A2", n, "N1"))
-        Lesson.INTERLOCK -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(sp, "12", st, "13", 0, 1),
+        Lesson.INTERLOCK -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(sp, "12", st, "23"),
             W(st, "14", ax, "21", 0, 1), W(ax, "22", c, "A1", 1, 0), W(sp, "12", c, "13"), W(c, "14", st, "14"), W(c, "A2", n, "N1"),
-            W(st, "14", ax, "21", 1, 0), W(ax, "22", c, "A1", 0, 1), W(sp, "12", c, "13", 0, 1), W(c, "14", st, "14", 1, 1), W(c, "A2", n, "N1", 1, 0))
+            W(st, "24", ax, "21", 0, 0), W(ax, "22", c, "A1", 0, 1), W(sp, "12", c, "13", 0, 1), W(c, "14", st, "24", 1, 0), W(c, "A2", n, "N1", 1, 0))
     }
 }
 

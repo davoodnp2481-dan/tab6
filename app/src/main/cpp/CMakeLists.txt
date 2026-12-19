@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(madar_llama LANGUAGES C CXX)
+project(madarestan_llama LANGUAGES C CXX)
 
 # llama.cpp is fetched at build time (needs network once, e.g. in GitHub Actions) and linked statically.
 include(FetchContent)
@@ -19,6 +19,6 @@ FetchContent_Declare(llama
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(llama)
 
-add_library(madar_llama SHARED madar_llama.cpp)
-target_include_directories(madar_llama PRIVATE ${llama_SOURCE_DIR}/include ${llama_SOURCE_DIR}/ggml/include)
-target_link_libraries(madar_llama PRIVATE llama log)
+add_library(madarestan_llama SHARED madarestan_llama.cpp)
+target_include_directories(madarestan_llama PRIVATE ${llama_SOURCE_DIR}/include ${llama_SOURCE_DIR}/ggml/include)
+target_link_libraries(madarestan_llama PRIVATE llama log)

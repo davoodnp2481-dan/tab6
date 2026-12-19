@@ -43,7 +43,7 @@ private fun board(
     callouts: List<SCallout> = emptyList(), marks: List<SMark> = emptyList(),
 ) = VScene(view, HelpBoard.items(show), HelpBoard.wires(wires), HelpBoard.bg, marks, rings, callouts)
 
-private val wsStart = SItem("start", 10f, 20f, 30f, 30f, Kind.START, R.drawable.pic_pb_start, stretch = false)
+private val wsStart = SItem("start", 0f, 10f, 60f, 34f, Kind.BSTART, R.drawable.cab_bxstart, stretch = false)
 private val wsK = SItem("k", 90f, 0f, 52f, 80f, Kind.CONTACTOR, R.drawable.cab_contactor)
 
 /** Wiring demo: stage 1 = pick the first terminal, 2 = pick the second one, 3 = the wire exists. */
@@ -53,7 +53,7 @@ private fun wireDemo(stage: Int): VScene {
     val wires = if (stage >= 3) listOf(SWire("w", "start", "14", "k", "A1", "red", listOf(Step.V(62f), Step.H(78f), Step.V(a1y)))) else emptyList()
     val marks = ArrayList<SMark>()
     if (stage in 1..2) {
-        Kind.START.terminals.forEach { if (!(it.first == "14")) marks += SMark("start", it.first, HelpGreen, null, false) }
+        Kind.BSTART.terminals.forEach { if (!(it.first == "14")) marks += SMark("start", it.first, HelpGreen, null, false) }
         Kind.CONTACTOR.terminals.forEach { if (!(stage == 2 && it.first == "A1")) marks += SMark("k", it.first, HelpGreen, null, false) }
         marks += if (stage == 1) SMark("start", "14", HelpOrange, "۱) اول این پیچ") else SMark("start", "14", HelpOrange)
         if (stage == 2) marks += SMark("k", "A1", HelpOrange, "۲) بعد این پیچ")
@@ -91,8 +91,8 @@ private val P_K = PartSpec(Kind.CONTACTOR, R.drawable.cab_contactor)
 private val P_AUX = PartSpec(Kind.AUX, R.drawable.cab_aux)
 private val P_TIMER = PartSpec(Kind.TIMER, R.drawable.cab_timer2)
 private val P_PHASE = PartSpec(Kind.PHASEREL, R.drawable.cab_relay)
-private val P_START = PartSpec(Kind.START, R.drawable.pic_pb_start, stretch = false)
-private val P_STOP = PartSpec(Kind.STOP, R.drawable.pic_pb_stop, stretch = false)
+private val P_START = PartSpec(Kind.BSTART, R.drawable.cab_bxstart, stretch = false)
+private val P_STOP = PartSpec(Kind.BSTOP, R.drawable.cab_bxstop, stretch = false)
 private val P_LAMP = PartSpec(Kind.LAMP, R.drawable.cab_lampb)
 private val P_SEL = PartSpec(Kind.SELECTOR, R.drawable.cab_selb)
 private val P_VOLT = PartSpec(Kind.VOLT, R.drawable.cab_voltb)
@@ -154,7 +154,7 @@ object HelpContent {
                 )),
             HelpStep("میز کار", "یک میز باز و بدون درب؛ مناسب مدارهای ساده و برق ساختمان.", VImage(R.drawable.cab_bench, 1.5f),
                 bullets = listOf(
-                    "جعبه‌ی لامپ و جعبه‌ی استارت/استپ فقط روی میز کار هست.",
+                    "چراغ سیگنال و جعبه‌ی استارت/استپ فقط روی میز کار هست.",
                     "کلید تک‌پل، دوپل، تبدیل، صلیبی، شستی زنگ و لامپ هم فقط روی میز کار هست.",
                     "موتور روی میز فقط به چپ و راست می‌لغزد.",
                 )),
@@ -267,7 +267,7 @@ object HelpContent {
                 PartInfo(P_TIMER, "تایمر (رله زمانی)", "بعد از گذشت زمان تنظیم‌شده، کنتاکتش جابه‌جا می‌شود.", "بالا: PH (فاز)، N (نول)، SEL. پایین: 15 (مشترک)، 18 (باز)، 16 (بسته).", "فاز را به PH و نول را به N بدهید؛ از 15 و 18 مثل یک کلید استفاده کنید. اگر جای فاز و نول عوض شود، تایمر کار نمی‌کند.", "بعد از زمان، 15 از 16 جدا و به 18 وصل می‌شود. زمان را با «ویرایش» (۱ تا ۶۰ ثانیه) بدهید. اگر SEL را به PH وصل کنید، واحد دقیقه می‌شود."),
                 PartInfo(P_PHASE, "رله کنترل فاز", "مراقب سالم بودن هر سه فاز است (قطع فاز، کمبود فاز).", "بالا: R، S، T. پایین: 15، 16، 18 و 25، 26، 28.", "سه فاز به R، S، T؛ کنتاکت‌های پایین در مسیر فرمان.", "فقط وقتی هر سه فاز سالم باشد عمل می‌کند و کنتاکت‌هایش جابه‌جا می‌شود. LED نشان می‌دهد."),
             ),
-            partStep("شستی استارت و استپ", "دو دکمه‌ی اصلی راه‌اندازی موتور.",
+            partStep("شستی‌های استارت و استپ", "دو جعبه‌ی اصلی راه‌اندازی موتور؛ هر جعبه چند ستون (ایستگاه) دارد.",
                 PartInfo(P_START, "شستی استارت", "برای روشن کردن (وصل لحظه‌ای).", "13 بالا و 14 پایین.", "فاز به 13؛ از 14 به بوبین (A1).", "مثل شستی واقعی است: تا انگشت شما روی آن است وصل می‌ماند و با رها کردن قطع می‌شود."),
                 PartInfo(P_STOP, "شستی استپ", "برای خاموش کردن (قطع لحظه‌ای).", "11 بالا و 12 پایین.", "در مسیر فرمان، قبل از استارت (سری).", "عادی بسته است. تا نگه دارید، مسیر باز می‌شود و مدار خاموش می‌شود."),
                 tip = "شستی‌ها را می‌توانید مستقیم و بدون انتخاب جابه‌جا کنید."),
@@ -277,11 +277,11 @@ object HelpContent {
                 PartInfo(P_VOLT, "ولت‌متر سه‌فاز", "ولتاژ بین فازها یا فاز و نول را نشان می‌دهد.", "R، S، T، N.", "هر کدام را به خط مربوط وصل کنید.", "هر ثانیه یک اندازه‌گیری را نشان می‌دهد (R-S، S-T، T-R، R-N، S-N، T-N)."),
                 tip = "درب را با دکمه‌ی زیر تابلو باز و بسته کنید."),
             partStep("موتورها", "موتور مصرف‌کننده‌ی اصلی مدار است و بیرون از تابلو قرار می‌گیرد.",
-                PartInfo(P_MOTOR, "موتور سه‌فاز", "کار مکانیکی انجام می‌دهد.", "U، V، W بالا و PE (ارت).", "از خروجی کنتاکتور (یا بی‌متال) 2، 4، 6 به U، V، W.", "با رسیدن سه فاز می‌چرخد. اگر دو فاز را جابه‌جا کنید، جهت چرخش عوض می‌شود."),
-                PartInfo(P_MOTOR1, "موتور تک‌فاز", "برای برق ۲۲۰ ولت.", "U1 و U2.", "فاز و نول.", "با رسیدن فاز و نول می‌چرخد."),
+                PartInfo(P_MOTOR, "موتور سه‌فاز", "کار مکانیکی انجام می‌دهد.", "U1، V1، W1 (بالا)، W2، U2، V2 (پایین) و PE (ارت). با سیم‌های مثلث یا ستاره بسته می‌شود.", "از خروجی کنتاکتور (یا بی‌متال) 2، 4، 6 به U1، V1، W1؛ برای مثلث: U1←W2، V1←U2، W1←V2.", "با رسیدن سه فاز می‌چرخد. اگر دو فاز را جابه‌جا کنید، جهت چرخش عوض می‌شود."),
+                PartInfo(P_MOTOR1, "موتور تک‌فاز", "برای برق ۲۲۰ ولت.", "L، N و PE.", "فاز به L و نول به N.", "با رسیدن فاز و نول می‌چرخد."),
             ),
             partStep("خازن و فتوسل", "دو قطعهٔ کمکی.",
-                PartInfo(P_CAP, "خازن راه‌انداز", "به یک موتور سه‌فاز کمک می‌کند با برق تک‌فاز بچرخد.", "a و b (پایین).", "فاز و نول را به دو ترمینال موتور بدهید؛ خازن را بین یک ترمینال برق‌دار و ترمینال سوم موتور ببندید.", "بدون خازن موتور تک‌فاز سه‌فاز نمی‌چرخد؛ با آن می‌چرخد."),
+                PartInfo(P_CAP, "خازن راه‌انداز", "به یک موتور سه‌فاز کمک می‌کند با برق تک‌فاز بچرخد.", "a و b (پایین).", "موتور سه‌فاز را مثلث ببندید و فاز و نول را به دو گوشه بدهید؛ خازن را بین گوشه‌ی سوم و فاز یا نول ببندید.", "بدون خازن نمی‌چرخد. خازن به سمت فاز، یک جهت؛ خازن به سمت نول، جهت معکوس."),
                 PartInfo(P_PHOTO, "فتوسل (کلید نوری)", "با تاریک شدن هوا مدار را وصل می‌کند.", "L (فاز)، N (نول)، Load (خروجی).", "فاز و نول ورودی؛ Load به لامپ.", "لمس آن یعنی «شب شد».")),
             partStep("ترمینال، شینه و کابل برق", "قطعات اتصال و منبع برق.",
                 PartInfo(P_TERM, "ترمینال ردیفی", "نقطهٔ اتصال و انشعاب.", "a (بالا) و b (پایین) که داخل به هم وصل‌اند.", "سیم را به یک سر بدهید و از سر دیگر ببرید.", "برق را از a به b عبور می‌دهد. رنگ آن با «ویرایش» عوض می‌شود."),
@@ -289,9 +289,9 @@ object HelpContent {
                 PartInfo(P_EBAR, "شینه‌ی ارت (PE)", "جای جمع شدن سیم‌های حفاظتی.", "PE1 تا PE8.", "ارت موتور و بدنه‌ها.", "کابل برق ارت خود را به آن می‌دهد."),
                 PartInfo(P_GLAND, "کابل برق ورودی", "منبع برق تابلو.", "سه‌فاز: L1، L2، L3، N، PE. تک‌فاز: L، N، PE.", "فاز را به مینیاتوری ببرید. نول و ارت خودکار به شینه‌ها می‌رسند.", "با «ویرایش» نوع کابل (سه‌فاز یا تک‌فاز) را انتخاب کنید."),
                 tip = "کابل برق ورودی و شینه‌ها را اول بگذارید؛ بدون منبع برق هیچ‌چیز روشن نمی‌شود."),
-            partStep("جعبه‌های میز کار", "این‌ها فقط روی میز کار هستند.",
-                PartInfo(P_BLAMP, "جعبه‌ی لامپ", "سه لامپ سیگنال در یک جعبه.", "L1 و N1، L2 و N2، L3 و N3؛ هر لامپ دو ترمینال.", "فاز و نول هر لامپ جدا.", "با ۲۲۰ ولت روشن می‌شود."),
-                PartInfo(P_BSS, "جعبه‌ی استپ/استارت", "چهار جفت شستی استپ و استارت.", "برای هر ایستگاه: 11-12 استپ و 13-14 استارت (ایستگاه‌ها 1، 2، 3، 4).", "مثل شستی‌های جدا.", "هر شستی را جدا لمس کنید و نگه دارید."),
+            partStep("شستی‌ها و چراغ سیگنال", "این‌ها هم روی میز کار و هم در تابلو قابل استفاده‌اند. در شستی‌های دوبل دو کلید یک واحد هستند و با لمس، یکی فشرده می‌شود.",
+                PartInfo(P_BLAMP, "چراغ سیگنال", "سه لامپ سیگنال در یک جعبه.", "L1 و N1، L2 و N2، L3 و N3؛ هر لامپ دو ترمینال.", "فاز و نول هر لامپ جدا.", "با ۲۲۰ ولت روشن می‌شود."),
+                PartInfo(P_BSS, "شستی‌های دوبل", "چهار جفت شستی استپ و استارت.", "برای هر ایستگاه: 11-12 استپ و 13-14 استارت (ایستگاه‌ها 1، 2، 3، 4).", "مثل شستی‌های جدا.", "هر شستی را جدا لمس کنید و نگه دارید."),
             ),
             partStep("کلیدهای ساختمانی (۱)", "برای برق ساختمان؛ فقط روی میز کار.",
                 PartInfo(P_SW1, "کلید تک‌پل", "قطع و وصل یک مسیر، مثل کلید لامپ.", "a و b.", "فاز به a؛ از b به لامپ.", "هر لمس باز یا بسته می‌کند."),
@@ -397,8 +397,8 @@ object HelpContent {
             HelpStep("افزودن کنتاکتور", "ریل پایینی را لمس کنید. «قطعات» ← «فرمان و قدرت» ← «کنتاکتور».",
                 VStack(listOf(VLibrary(hl = "contactor"), board(setOf("ducts", "rails", "mcb", "k"), rings = setOf("k"), callouts = listOf(SCallout("k", "کنتاکتور"))))),
                 tip = "قطعه‌ی انتخاب‌شده دور سفید می‌شود."),
-            HelpStep("افزودن شستی استارت و استپ", "«قطعات» ← «فرمان و قدرت»: یک بار «استپ» و یک بار «استارت». آن‌ها را کنار کنتاکتور بکشید.",
-                VStack(listOf(VLibrary(hl = "start,stop"), board(setOf("ducts", "rails", "mcb", "k", "stop", "start"), rings = setOf("stop", "start"), callouts = listOf(SCallout("stop", "استپ"), SCallout("start", "استارت")))))),
+            HelpStep("افزودن شستی استارت و استپ", "«قطعات» ← «شستی و چراغ سیگنال»: یک بار «شستی‌های استپ» و یک بار «شستی‌های استارت». آن‌ها را کنار کنتاکتور بکشید.",
+                VStack(listOf(VLibrary(hl = "bstart,bstop"), board(setOf("ducts", "rails", "mcb", "k", "stop", "start"), rings = setOf("stop", "start"), callouts = listOf(SCallout("stop", "استپ"), SCallout("start", "استارت")))))),
             HelpStep("افزودن موتور", "«قطعات» ← «بار و ابزار» ← «موتور سه‌فاز». موتور بیرون تابلو، کنار آن قرار می‌گیرد.",
                 VStack(listOf(VLibrary(hl = "motor"), board(setOf("ducts", "rails", "mcb", "k", "stop", "start", "motor"), view = HelpBoard.full, rings = setOf("motor"), callouts = listOf(SCallout("motor", "موتور")))))),
             HelpStep("منبع برق: کابل و شینه نول", "از «اتصالات و منبع»، «کابل برق» و «شینه نول» را بیاورید. کابل را انتخاب کنید، «ویرایش» و بعد «کابل سه‌فاز» را بزنید.",
@@ -406,7 +406,7 @@ object HelpContent {
                 tip = "نول و ارت کابل خودکار به شینه‌ها وصل می‌شوند."),
             HelpStep("سیم‌کشی مدار قدرت", "این سه گروه سیم را بکشید. اول یک ترمینال را لمس کنید، بعد ترمینال مقصد را.",
                 board(ALL, wires = setOf("p1", "p2", "p3"), view = HelpBoard.full),
-                bullets = listOf("کابل L1، L2، L3 ← مینیاتوری 1، 3، 5", "مینیاتوری 2، 4، 6 ← کنتاکتور 1، 3، 5", "کنتاکتور 2، 4، 6 ← موتور U، V، W"),
+                bullets = listOf("کابل L1، L2، L3 ← مینیاتوری 1، 3، 5", "مینیاتوری 2، 4، 6 ← کنتاکتور 1، 3، 5", "کنتاکتور 2، 4، 6 ← موتور U1، V1، W1", "مثلث‌کردن موتور: U1←W2، V1←U2، W1←V2 (سیم‌های سبز)"),
                 tip = "رنگ سیم‌ها خودکار تعیین می‌شود."),
             HelpStep("سیم‌کشی فرمان: استارت و استپ", "حالا مدار فرمان (مدار کوچکی که کنتاکتور را روشن می‌کند) را ببندید.",
                 board(ALL, wires = setOf("p1", "p2", "p3", "c1", "c2", "c3", "c6"), view = HelpBoard.full),

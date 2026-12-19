@@ -33,11 +33,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease bundleRelease --stacktrace
+        run: gradle assembleRelease bundleRelease -PappVersionCode=${{ github.run_number }} --stacktrace
+
+      - name: Remove signing key from runner
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/release.keystore"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TabloAzma-release
+          name: Madarestan-release
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab

@@ -37,7 +37,7 @@ object Kit {
     /** Fully correct self-holding circuit (same wiring as the existing LessonTest). */
     fun holdWired(withSelfHold: Boolean = true): Cabinet {
         val c = Lesson.HOLD.start()
-        val q = id(c, Kind.MCB1); val km = id(c, Kind.CONTACTOR); val stop = id(c, Kind.STOP); val go = id(c, Kind.START); val n = id(c, Kind.NBAR); val cable = id(c, Kind.GLAND)
+        val q = id(c, Kind.MCB1); val km = id(c, Kind.CONTACTOR); val stop = id(c, Kind.BSTOP); val go = id(c, Kind.BSTART); val n = id(c, Kind.NBAR); val cable = id(c, Kind.GLAND)
         var w = c.connect(cable, "L", q, "1").connect(q, "2", stop, "11").connect(stop, "12", go, "13").connect(go, "14", km, "A1").connect(km, "A2", n, "N1")
         if (withSelfHold) w = w.connect(stop, "12", km, "13").connect(km, "14", km, "A1")
         return w

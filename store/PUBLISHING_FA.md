@@ -1,24 +1,25 @@
-# راهنمای انتشار «مدارآزما» در کافه‌بازار
+# راهنمای انتشار «مدارستان» در کافه‌بازار
 
 ## ۱) خارج کردن پروژه از حالت متن‌باز
-GitHub ← ریپوی IndustrialSimulator ← Settings ← پایین صفحه Danger Zone ← Change visibility ← Make private.
+GitHub ← ریپوی پروژه ← Settings ← پایین صفحه Danger Zone ← Change visibility ← Make private.
 (فایل LICENSE نیز «همه حقوق محفوظ است» را اعلام می‌کند.) اگر ریپو قبلاً عمومی بوده، نسخه‌های قبلی ممکن است کپی شده باشند.
 
-## ۲) ساخت کلید امضای انتشار (فقط یک بار، و نگه‌داری همیشگی)
-در ترموکس:
+## ۲) کلید امضای انتشار (برنامه جدید = کلید جدید)
+کلید قدیمی پروژه کنار گذاشته شد. یک کلید کاملاً جدید ساخته شده و در فایل جداگانه‌ی «Madarestan_signing_PRIVATE.zip» به شما داده شده است (madarestan-release.jks، رمزها و KEYSTORE_BASE64). این فایل‌ها هرگز داخل ریپو نروند.
+• چند نسخه‌ی پشتیبان از madarestan-release.jks و رمزها در جاهای امن نگه دارید؛ با گم شدن آن نمی‌توانید برنامه را به‌روزرسانی کنید.
+• کلید debug داخل ریپو (app/debug.keystore) هم جدید است و فقط برای نسخه‌ی تست کاربرد دارد.
+• برای ساخت کلید جدید در آینده (در ترموکس):
 ```
 pkg install openjdk-17
-keytool -genkeypair -v -keystore madarazma-release.jks -alias madarazma -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 madarazma-release.jks > ks.txt
+keytool -genkeypair -v -keystore madarestan-release.jks -alias madarestan -keyalg RSA -keysize 4096 -validity 36500
+base64 -w0 madarestan-release.jks > ks.txt
 ```
-فایل madarazma-release.jks و رمزها را در چند جای امن کپی کنید. با گم شدن آن نمی‌توانید برنامه را به‌روزرسانی کنید.
-هرگز آن را داخل ریپو نگذارید.
 
 ## ۳) ثبت Secret ها در GitHub
 Settings ← Secrets and variables ← Actions ← New repository secret:
-• KEYSTORE_BASE64  = محتوای فایل ks.txt
+• KEYSTORE_BASE64  = محتوای فایل ks_base64.txt (یک خط)
 • KEYSTORE_PASSWORD = رمز فایل کلید
-• KEY_ALIAS = madarazma
+• KEY_ALIAS = madarestan
 • KEY_PASSWORD = رمز کلید
 
 ## ۴) ساخت نسخه انتشار
@@ -28,7 +29,7 @@ Actions ← Release (signed APK + AAB) ← Run workflow. خروجی: APK و AAB 
 ## ۵) تست قبل از آپلود
 APK انتشار را روی گوشی نصب و این موارد را تست کنید: باز شدن برنامه، ساخت پروژه، سیم‌کشی، اجرا، ذخیره/بازکردن پروژه، نمونه‌ها.
 (نسخه انتشار فشرده/مبهم‌سازی می‌شود؛ اگر برنامه کرش کرد، در فایل app/build.gradle.kts مقدار isMinifyEnabled را false کنید.)
-نسخه انتشار با شناسه ir.madarazma.app نصب می‌شود و نسخه تست (debug) با ir.madarazma.app.debug؛ هر دو کنار هم قابل نصب‌اند.
+نسخه انتشار با شناسه ir.madarestan.app نصب می‌شود و نسخه تست (debug) با ir.madarestan.app.debug؛ هر دو کنار هم قابل نصب‌اند.
 
 ## ۶) ثبت در پنل توسعه‌دهندگان کافه‌بازار
 ۱. ثبت‌نام و احراز هویت توسعه‌دهنده در پنل بازار.
@@ -45,4 +46,4 @@ APK انتشار را روی گوشی نصب و این موارد را تست ک
 • نام و توضیحات گمراه‌کننده نیست؛ برنامه به‌صراحت آموزشی اعلام شده ✔
 • محتوای نامناسب ندارد (رده سنی ۳+) ✔
 • امضا با کلید اختصاصی خود شما (نه کلید debug) ✔ (بعد از مرحله ۲ تا ۴)
-• شماره نسخه برای هر به‌روزرسانی بالاتر می‌رود (خودکار) ✔
+• شماره نسخه برای هر ساخت انتشار بالاتر می‌رود (خودکار؛ شماره اجرای GitHub Actions) ✔
