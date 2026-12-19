@@ -63,27 +63,37 @@ fun StartScreen(
     }
 
     var showOpen by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFFF2F5F8)).systemBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val gold = Color(0xFFF2C46B)
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
     ) {
-        Column(
-            Modifier.fillMaxWidth().weight(1.5f).background(Color.Black, RoundedCornerShape(22.dp)).padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-        ) {
-            Image(painterResource(R.drawable.logo_app), null, Modifier.weight(1f, fill = false).aspectRatio(1f))
-            Text(AppInfo.NAME, color = Color(0xFFFFC107), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("آزمایشگاه آموزشی برق", color = Color(0xFFD5E6F2), fontSize = 14.sp)
+        Box(Modifier.fillMaxSize().background(Color(0xFF0B0A08))) {
+            Image(painterResource(R.drawable.bg_start), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Column(
+                Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().weight(1.25f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Image(painterResource(R.drawable.logo_gold), null, Modifier.weight(1f, fill = false).aspectRatio(1f))
+                    Text(AppInfo.NAME, color = gold, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Text("آزمایشگاه آموزشی تابلوهای برق صنعتی", color = Color(0xFFE8D9B5), fontSize = 14.sp)
+                }
+                HomeCard(R.drawable.home_cabinet, "کارگاه برق", "تابلو برق یا میز کار", Color(0xFFFFB300), Modifier.weight(1f)) { showCabinet = true }
+                HomeCard(R.drawable.home_lessons, "پروژه‌های کارگاهی", "آموزش و ارزیابی روی میز کار", Color(0xFFE5484D), Modifier.weight(1f)) { showLessons = true }
+                HomeCard(R.drawable.home_design, "طراحی و شبیه‌سازی", "ساخت مدار فرمان و قدرت", Color(0xFFFF8A00), Modifier.weight(1f)) { showNew = true }
+                HomeCard(R.drawable.home_samples, "پروژه‌های آموزشی", "مدارهای آمادهٔ راه‌اندازی موتور", Color(0xFF1FB5A5), Modifier.weight(1f)) { showSamples = true }
+                HomeCard(R.drawable.home_open, "باز کردن پروژه", if (recents.isEmpty()) "ادامهٔ کار ذخیره‌شده" else "ادامهٔ کار ذخیره‌شده و پروژه‌های اخیر", Color(0xFF9B5CF6), Modifier.weight(1f)) {
+                    if (recents.isEmpty()) onOpen() else showOpen = true
+                }
+                HomeCard(R.drawable.home_help, "راهنمایی", "معرفی ساده‌ی همه‌ی بخش‌ها و روش کار با آن‌ها", Color(0xFF5CB82E), Modifier.weight(1f)) { showParts = true }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    OutlinedButton(
+                        { showAbout = true }, shape = CircleShape, border = BorderStroke(1.dp, gold.copy(alpha = 0.7f)),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0x66000000), contentColor = Color(0xFFF5F0E6)),
+                    ) { Icon(Icons.Filled.Info, null, tint = gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("درباره برنامه") }
+                }
+            }
         }
-        HomeCard(Icons.Filled.Dashboard, "کارگاه برق", "تابلو برق یا میز کار", Color(0xFF6A4C93), Modifier.weight(1f)) { showCabinet = true }
-        HomeCard(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش و ارزیابی روی میز کار", Color(0xFFB23A48), Modifier.weight(1f)) { showLessons = true }
-        HomeCard(Icons.Filled.Add, "طراحی و شبیه‌سازی", "ساخت مدار فرمان و قدرت", Color(0xFFE67E00), Modifier.weight(1f)) { showNew = true }
-        HomeCard(Icons.Filled.Description, "پروژه‌های آموزشی", "مدارهای آمادهٔ راه‌اندازی موتور", Color(0xFF135D8C), Modifier.weight(1f)) { showSamples = true }
-        HomeCard(Icons.Filled.FolderOpen, "باز کردن پروژه", if (recents.isEmpty()) "ادامهٔ کار ذخیره‌شده" else "ادامهٔ کار ذخیره‌شده و پروژه‌های اخیر", Color(0xFF546E7A), Modifier.weight(1f)) {
-            if (recents.isEmpty()) onOpen() else showOpen = true
-        }
-        HomeCard(Icons.Filled.Info, "راهنمایی", "معرفی ساده‌ی همه‌ی بخش‌ها و روش کار با آن‌ها", Color(0xFF2E7D32), Modifier.weight(1f)) { showParts = true }
-        TextButton({ showAbout = true }, Modifier.fillMaxWidth()) { Text("درباره برنامه") }
     }
 
     if (showOpen) AlertDialog(
@@ -110,15 +120,24 @@ fun StartScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeCard(icon: ImageVector, title: String, desc: String, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(onClick, modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(30.dp))
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1C2B36), maxLines = 1)
-                Text(desc, fontSize = 12.sp, color = Color(0xFF607D8B), maxLines = 1)
+private fun HomeCard(iconRes: Int, title: String, desc: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Card(
+        onClick, modifier.fillMaxWidth(), shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, Brush.horizontalGradient(listOf(Color(0x33FFFFFF), accent))),
+    ) {
+        Row(
+            Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xD9181510), Color(0xE62B2216)))).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(painterResource(iconRes), null, Modifier.fillMaxHeight().aspectRatio(182f / 136f))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF7F2E8), maxLines = 1)
+                Text(desc, fontSize = 12.sp, color = Color(0xFFC9BFA8), maxLines = 2)
             }
+            Icon(Icons.Filled.KeyboardArrowLeft, null, tint = Color(0xFFF2C46B), modifier = Modifier.size(30.dp))
         }
     }
 }

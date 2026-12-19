@@ -100,20 +100,30 @@ object SoundFx {
                 .build()
             track.play()
             val buf = ShortArray(1024)
-            var ph = 0.0
-            var pb = 0.0
+            var ph = 0.0      // rotor / shaft rumble
+            var pe = 0.0      // magnetic hum at twice the 50 Hz mains frequency
+            var pw = 0.0      // slot whine, rises with speed
+            var pb = 0.0      // buzzer
+            var sm = 0.0      // smoothed speed: the sound spins up and coasts down like the picture
+            var fan = 0.0     // low-passed noise = air from the fan
             var idle = 0
             while (true) {
-                val sp = humSpeed
+                val target = humSpeed.toDouble()
                 val bz = buzzOn
-                if (sp < 0.01f && !bz) { if (++idle > 6) break } else idle = 0
-                val f = 35.0 + 140.0 * sp
-                val amp = 0.2 * min(1.0, sp * 1.4)
+                if (target < 0.01 && sm < 0.01 && !bz) { if (++idle > 8) break } else idle = 0
                 for (i in buf.indices) {
-                    ph += 2 * PI * f / SR
+                    sm += (target - sm) * 0.0006
+                    ph += 2 * PI * (55.0 + 110.0 * sm) / SR
+                    pe += 2 * PI * 100.0 / SR
+                    pw += 2 * PI * (420.0 + 1400.0 * sm) / SR
                     pb += 2 * PI * 440.0 / SR
+                    fan += (Random.nextDouble(-1.0, 1.0) - fan) * 0.10
                     var v = 0.0
-                    if (sp >= 0.01f) v += amp * (sin(ph) + 0.5 * sin(2 * ph) + 0.25 * sin(3 * ph) + 0.12 * Random.nextDouble(-1.0, 1.0))
+                    if (sm >= 0.004) {
+                        val amp = 0.24 * min(1.0, sm * 1.5)
+                        v += amp * (0.55 * sin(ph) + 0.30 * sin(2 * ph) + 0.20 * sin(3 * ph) +
+                            0.35 * min(1.0, sm * 3.0) * (sin(pe) + 0.5 * sin(3 * pe)) + 0.10 * sm * sm * sin(pw) + 1.5 * sm * fan)
+                    }
                     if (bz) v += 0.12 * (if (sin(pb) > 0) 1.0 else -1.0)
                     buf[i] = (v.coerceIn(-1.0, 1.0) * 32000).toInt().toShort()
                 }

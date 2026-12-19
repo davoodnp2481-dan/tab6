@@ -234,6 +234,11 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
         }
     }
     var settings by remember { mutableStateOf(false) }
+    // motor sound: pitch and loudness follow the same speed that turns the picture (start-up, running, coasting)
+    var soundOn by remember { mutableStateOf(true) }
+    val motorSpeed = if (live && soundOn) (result?.speed?.values?.maxOrNull() ?: 0f) else 0f
+    LaunchedEffect(motorSpeed) { com.industrial.simulator.editor.SoundFx.setMotor(motorSpeed) }
+    DisposableEffect(Unit) { onDispose { com.industrial.simulator.editor.SoundFx.stopLoops() } }
     // ---- feed the teacher (read-only: it never changes the cabinet) ----
     val tParts = remember(cab) { cab.toTeacherParts() }
     val tWires = remember(cab) { cab.toTeacherWires() }
@@ -660,7 +665,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                             }
                             val angle = (if (i.vertical) 90f else 0f) + (if (i.flipped) 180f else 0f)
                             // parts drawn as plain pictures turn half a turn on the rail when flipped (terminals already do)
-                            val motorOn = i.kind.isMotor && "${i.id}" in (result?.active ?: emptySet())
+                            val motorOn = i.kind.isMotor && ("${i.id}" in (result?.active ?: emptySet()) || (result?.speed?.get("${i.id}") ?: 0f) > 0.03f)
                             val shakeX = if (motorOn) (Math.sin(spin * 0.9) * 0.35).toFloat() else 0f
                             val shakeY = if (motorOn) (Math.cos(spin * 1.3) * 0.25).toFloat() else 0f
                             val spin180 = i.flipped && !i.vertical && (i.kind == Kind.MCB1 || i.kind == Kind.MCB3 || i.kind == Kind.MCCB ||
@@ -824,10 +829,10 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                     translate(-i.kind.w * u / 2f, -i.kind.h * u / 2f)
                                 }) { part(i.kind, motion[i.id] ?: 0f) }
                             }
-                            if (i.kind.isMotor && "${i.id}" in (result?.active ?: emptySet())) {
+                            if (motorOn) {
                                 // working motor: the shaft end turns (blurred spokes) and light arcs sweep round the end bell
                                 val dirM = (result?.motorDir?.get("${i.id}") ?: 1).let { if (it == 0) 1 else it }
-                                val speedM = (result?.speed?.get("${i.id}") ?: 1f).coerceIn(0.15f, 1f)
+                                val speedM = (result?.speed?.get("${i.id}") ?: 1f).coerceIn(0.08f, 1f)
                                 val hub = Offset(at.x + sz.width * (if (i.kind == Kind.MOTOR) 0.49f else 0.505f), at.y + sz.height * 0.605f)
                                 val ang = spin * dirM * speedM
                                 for (k in 0 until 6) {
@@ -1327,6 +1332,10 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                 Stepper("ارتفاع", cab.height, 50, 200..2000) { cab = cab.copy(height = it) }
                 Stepper("فاصلهٔ قطعات", cab.deviceGap, 1, 0..50) { cab = cab.copy(deviceGap = it) }
                 TextButton({ cab = cab.copy(wires = emptyList()) }) { Text("حذف همهٔ سیم‌ها") }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("صدای موتور", Modifier.weight(1f))
+                    Switch(soundOn, { soundOn = it })
+                }
                 Text("ابعاد قطعات تقریبی و آموزشی است.", fontSize = 12.sp)
             }
         },
