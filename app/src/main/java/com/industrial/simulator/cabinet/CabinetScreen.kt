@@ -131,7 +131,8 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     val earlySpeech = remember { mutableListOf<String>() }
     var teacherSettings by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        val c = withContext(Dispatchers.IO) { teacherRuntime.newController(teacherScope, greet = lesson == null).also { it.start() } }
+        if (lesson == null) return@LaunchedEffect   // the teacher is only part of the workshop projects
+        val c = withContext(Dispatchers.IO) { teacherRuntime.newController(teacherScope, greet = false).also { it.start() } }
         teacher = c
         earlySpeech.forEach { c.say(it) }
         earlySpeech.clear()
@@ -153,7 +154,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     var touch by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
     val haptic = LocalHapticFeedback.current
     // each lesson is saved on its own, so the free design is never overwritten
-    val key = if (bench) "bench" else if (lesson == null) "c3" else "lesson_${lesson.name}"
+    val key = if (lesson != null) "lessonb_${lesson.name}" else if (bench) "bench" else "c3"
     var report by remember { mutableStateOf<List<Check>?>(null) }
     val prefs = context.getSharedPreferences("cabinet", Context.MODE_PRIVATE)
     var cab by remember {
@@ -470,8 +471,8 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                             val key = "$hitId"
                             if (target != null) {
                                 val m = toMm(down.position)
-                                val fx = (m.x - target.x) / target.w
-                                val fy = (m.y - target.y) / target.h
+                                val fx = if (target.flipped) 1f - (m.x - target.x) / target.w else (m.x - target.x) / target.w
+                                val fy = if (target.flipped) 1f - (m.y - target.y) / target.h else (m.y - target.y) / target.h
                                 val spot = when {
                                     kind == Kind.START || kind == Kind.STOP -> Offset(0.5f, 0.5f)
                                     kind == Kind.THERMAL && fx > 0.75f && fy in 0.30f..0.46f -> Offset(0.86f, 0.38f)
@@ -513,7 +514,9 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 val both = setOf(key, "${key}n")
                                 val m = toMm(down.position)
                                 // the TEST button of the RCD trips it at once
-                                val test = kind == Kind.RCD && target != null && (m.x - target.x) / target.w > 0.66f && (m.y - target.y) / target.h in 0.2f..0.34f
+                                val tfx = if (target?.flipped == true) 1f - (m.x - target.x) / target.w else (m.x - target.x) / target.w
+                                val tfy = if (target?.flipped == true) 1f - (m.y - target.y) / target.h else (m.y - target.y) / target.h
+                                val test = kind == Kind.RCD && target != null && tfx > 0.66f && tfy in 0.2f..0.34f
                                 latched = if (test || key !in latched) latched + both else latched - both
                             }
                         }
@@ -664,6 +667,14 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 drawContext.canvas.translate(-hinge, 0f)
                             }
                             val angle = (if (i.vertical) 90f else 0f) + (if (i.flipped) 180f else 0f)
+                            // parts drawn as plain pictures turn half a turn on the rail when flipped (terminals already do)
+                            val spin180 = i.flipped && !i.vertical && (i.kind == Kind.MCB1 || i.kind == Kind.MCB3 || i.kind == Kind.MCCB ||
+                                i.kind == Kind.RCD || i.kind == Kind.PHASEREL || i.kind == Kind.TIMER)
+                            if (spin180) {
+                                drawContext.canvas.translate(cx * u, cy * u)
+                                drawContext.canvas.rotate(180f)
+                                drawContext.canvas.translate(-cx * u, -cy * u)
+                            }
                             val art = when (i.kind) {
                                 Kind.CONTACTOR -> "contactor"
                                 Kind.AUX -> "aux"
@@ -811,7 +822,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                         dstOffset = IntOffset(at.x.toInt(), at.y.toInt()), dstSize = IntSize(sz.width.toInt(), sz.height.toInt()),
                                         colorFilter = if (lastTouch?.first == i.id && press > 0.3f) ColorFilter.tint(Color(0x55000000), BlendMode.Darken) else null)
                                 }
-                                art != null -> picture(art, cx, cy, i.kind.w * i.f, i.kind.h * i.f, angle)
+                                art != null -> picture(art, cx, cy, i.kind.w * i.f, i.kind.h * i.f, if (spin180 && i.kind == Kind.TIMER) angle - 180f else angle)
                                 else -> withTransform({
                                     translate(cx * u, cy * u)
                                     rotate(angle, Offset.Zero)
@@ -1036,8 +1047,14 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                 if (!capturing) teacher?.let { t ->
                     TeacherPanel(
                         controller = t, selectedPart = sel,
-                        external = if (lesson != null) { lv: Int -> cab.hint(lesson, lv.coerceIn(1, 3)) } else null,
-                        onSettings = { teacherSettings = true },
+                        external = null,
+                        onGuide = {
+                            if (lesson != null) {
+                                val g = cab.guide(lesson)
+                                t.highlightController.show(g.targets, null, true, 25_000L)
+                                t.say(g.text)
+                            }
+                        },
                         modifier = Modifier.align(Alignment.TopStart),
                     )
                 }
@@ -1177,6 +1194,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                         store(slots + (n to Json.encodeToString(cab))); name = ""
                         Toast.makeText(context, "ذخیره شد: $n", Toast.LENGTH_SHORT).show()
                     }, Modifier.fillMaxWidth()) { Text("ذخیره وضعیت فعلی") }
+                    Text("محل ذخیره: داخل حافظهٔ خود برنامه (بخش «${if (bench) "میز کار" else if (lesson != null) "این درس" else "تابلو"}»). برای داشتن فایل جداگانه از دکمهٔ «عکس» استفاده کن.", fontSize = 12.sp, color = Color(0xFF546E7A))
                     if (slots.isEmpty()) Text("هنوز چیزی ذخیره نشده است", fontSize = 12.sp)
                     slots.forEach { (n, json) ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1301,7 +1319,6 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                 Stepper("ارتفاع", cab.height, 50, 200..2000) { cab = cab.copy(height = it) }
                 Stepper("فاصلهٔ قطعات", cab.deviceGap, 1, 0..50) { cab = cab.copy(deviceGap = it) }
                 TextButton({ cab = cab.copy(wires = emptyList()) }) { Text("حذف همهٔ سیم‌ها") }
-                TextButton({ settings = false; teacherSettings = true }) { Text("استاد هوشمند") }
                 Text("ابعاد قطعات تقریبی و آموزشی است.", fontSize = 12.sp)
             }
         },

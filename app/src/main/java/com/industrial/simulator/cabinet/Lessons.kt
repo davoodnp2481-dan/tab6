@@ -1,5 +1,6 @@
 package com.industrial.simulator.cabinet
 
+import com.industrial.simulator.cabinet.teacher.HighlightTarget
 import com.industrial.simulator.simulation.SimResult
 import com.industrial.simulator.simulation.SimulationEngine
 
@@ -23,15 +24,13 @@ enum class Lesson(val title: String, val problem: String, val goal: String, val 
     val parts get() = start().items.filter { it.kind != Kind.RAIL && it.kind != Kind.DUCT }.groupBy { it.kind.title }
         .map { "${it.key} × ${it.value.size}" }.joinToString("، ")
 
-    /** The prepared cabinet: everything mounted, nothing wired. */
+    /** The prepared work bench: everything mounted, nothing wired. */
     fun start(): Cabinet {
         val items = mutableListOf<Item>()
         fun put(kind: Kind, x: Int, y: Int, length: Int = kind.w, rail: Int? = null, host: Int? = null, vertical: Boolean = false, cable: Int = 0): Int {
             items += Item(items.size + 1, kind, x, y, length, vertical, rail, host = host, cable = cable)
             return items.size
         }
-        listOf(20, 200, 420).forEach { put(Kind.DUCT, 10, it, 380) }
-        put(Kind.DUCT, 0, 20, 440, vertical = true)
         val top = put(Kind.RAIL, 50, 100, 340)
         val low = put(Kind.RAIL, 50, 300, 190)
         put(Kind.MCB1, 60, 75, rail = top)
@@ -46,9 +45,9 @@ enum class Lesson(val title: String, val problem: String, val goal: String, val 
         put(Kind.START, 320, 265)
         if (this == STATIONS) { put(Kind.STOP, 255, 335); put(Kind.START, 320, 335) }
         if (this == INTERLOCK) put(Kind.START, 320, 335)
-        put(Kind.NBAR, 100, 465)
-        put(Kind.GLAND, 320, 466, cable = 1)
-        return Cabinet(items = items)
+        put(Kind.NBAR, 100, 430)
+        put(Kind.GLAND, 320, 440, cable = 1)
+        return Cabinet(width = 1000, height = 480, bench = true, items = items)
     }
 }
 
@@ -169,4 +168,108 @@ fun competencyReport(lesson: Lesson, checks: List<Check>, hint: Int, wrong: Int)
         appendLine("بالاترین سطح راهنمایی: $hint")
         append("تعویض سیم سالم: $wrong")
     }
+}
+
+
+// ---------------------------------------------------------------------------------------------------------
+// Step by step guide: compares the student's wiring with the lesson and says what to do next (read-only).
+// ---------------------------------------------------------------------------------------------------------
+
+/** What the teacher says now, and what he points at. */
+class GuideStep(val text: String, val targets: List<HighlightTarget>)
+
+private class W(val k1: Kind, val t1: String, val k2: Kind, val t2: String, val i1: Int = 0, val i2: Int = 0)
+
+private fun Lesson.solution(): List<W> {
+    val g = Kind.GLAND; val q = Kind.MCB1; val c = Kind.CONTACTOR; val sp = Kind.STOP; val st = Kind.START; val n = Kind.NBAR; val th = Kind.THERMAL; val ax = Kind.AUX
+    return when (this) {
+        Lesson.JOG -> listOf(W(g, "L", q, "1"), W(q, "2", st, "13"), W(st, "14", c, "A1"), W(c, "A2", n, "N1"))
+        Lesson.HOLD -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(st, "14", c, "A1"), W(c, "A2", n, "N1"),
+            W(sp, "12", c, "13"), W(c, "14", st, "14"))
+        Lesson.THERMAL -> listOf(W(g, "L", q, "1"), W(c, "A2", n, "N1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(st, "14", th, "95"),
+            W(th, "96", c, "A1"), W(sp, "12", c, "13"), W(c, "14", th, "95"))
+        Lesson.STATIONS -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", sp, "11", 0, 1), W(sp, "12", st, "13", 1, 0),
+            W(st, "14", c, "A1"), W(st, "13", st, "13", 1, 0), W(st, "14", st, "14", 1, 0), W(sp, "12", c, "13", 1, 0),
+            W(c, "14", st, "14"), W(c, "A2", n, "N1"))
+        Lesson.INTERLOCK -> listOf(W(g, "L", q, "1"), W(q, "2", sp, "11"), W(sp, "12", st, "13"), W(sp, "12", st, "13", 0, 1),
+            W(st, "14", ax, "21", 0, 1), W(ax, "22", c, "A1", 1, 0), W(sp, "12", c, "13"), W(c, "14", st, "14"), W(c, "A2", n, "N1"),
+            W(st, "14", ax, "21", 1, 0), W(ax, "22", c, "A1", 0, 1), W(sp, "12", c, "13", 0, 1), W(c, "14", st, "14", 1, 1), W(c, "A2", n, "N1", 1, 0))
+    }
+}
+
+private fun faN(n: Int) = n.toString().map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+
+fun Cabinet.guide(lesson: Lesson): GuideStep {
+    // 1. missing parts
+    val need = lesson.start().items.filter { it.kind != Kind.RAIL && it.kind != Kind.DUCT }.groupingBy { it.kind }.eachCount()
+    for ((k, count) in need) {
+        if (items.count { it.kind == k } < count) {
+            return GuideStep("اول باید قطعهٔ «${k.title}» را اضافه کنی${if (count > 1) " (${faN(count)} عدد لازم است)" else ""}. از نوار پایین «قطعات» را بزن و «${k.title}» را انتخاب کن.", emptyList())
+        }
+    }
+    fun part(k: Kind, i: Int) = items.filter { it.kind == k }.sortedBy { it.id }.getOrNull(i)
+    fun name(k: Kind, i: Int) = k.title + if (items.count { it.kind == k } > 1) " ${faN(i + 1)}" else ""
+    fun term(k: Kind, t: String) = when {
+        k == Kind.GLAND && t == "L" -> "سیم فاز کابل"
+        k == Kind.NBAR -> "یکی از ترمینال‌های شینهٔ نول"
+        k == Kind.CONTACTOR && (t == "A1" || t == "A2") -> "ترمینال $t (بوبین)"
+        else -> "ترمینال $t"
+    }
+    // 2. a faulty part or a broken wire (troubleshooting)
+    items.firstOrNull { it.dead }?.let {
+        return GuideStep("«${it.kind.title}» خراب است و مثل قطعه‌ای بدون اتصال رفتار می‌کند. روی آن بزن، «ویرایش» را باز کن و «تعویض قطعهٔ معیوب» را بزن.", listOf(HighlightTarget.Part(it.id)))
+    }
+    wires.firstOrNull { it.broken }?.let {
+        return GuideStep("سیم بین «${item(it.a)?.kind?.title} – ترمینال ${it.at}» و «${item(it.b)?.kind?.title} – ترمینال ${it.bt}» قطع است. روی همان سیم بزن و حذفش کن، بعد دوباره همان دو ترمینال را وصل کن.",
+            listOf(HighlightTarget.Terminal(it.a, it.at), HighlightTarget.Terminal(it.b, it.bt)))
+    }
+    // 3. wiring compared with the lesson
+    val spec = lesson.solution()
+    fun node(k: Kind, i: Int, t: String) = part(k, i)?.let { it.id to t }
+    val user = HashMap<Pair<Int, String>, Pair<Int, String>>()
+    fun find(m: HashMap<Pair<Int, String>, Pair<Int, String>>, x: Pair<Int, String>): Pair<Int, String> {
+        var r = x
+        var p = m[r]
+        while (p != null && p != r) { r = p; p = m[r] }
+        return r
+    }
+    fun union(m: HashMap<Pair<Int, String>, Pair<Int, String>>, a: Pair<Int, String>, b: Pair<Int, String>) {
+        val ra = find(m, a); val rb = find(m, b)
+        if (ra != rb) m[ra] = rb
+    }
+    wires.forEach { if (!it.broken) union(user, it.a to it.at, it.b to it.bt) }
+    val req = HashMap<Pair<Int, String>, Pair<Int, String>>()
+    val reqNodes = HashSet<Pair<Int, String>>()
+    for (w in spec) {
+        val a = node(w.k1, w.i1, w.t1) ?: continue
+        val b = node(w.k2, w.i2, w.t2) ?: continue
+        reqNodes += a; reqNodes += b
+        union(req, a, b)
+    }
+    // a wire that joins two parts of the circuit that must stay separate
+    for (l in wires) {
+        val a = l.a to l.at; val b = l.b to l.bt
+        if (a in reqNodes && b in reqNodes && find(req, a) != find(req, b)) {
+            return GuideStep("این سیم اشتباه است: «${item(l.a)?.kind?.title} – ترمینال ${l.at}» نباید به «${item(l.b)?.kind?.title} – ترمینال ${l.bt}» وصل شود. روی همین سیم بزن و حذفش کن.",
+                listOf(HighlightTarget.Wire(l.a, l.at, l.b, l.bt)))
+        }
+    }
+    var done = 0
+    var first: W? = null
+    var firstNo = 0
+    spec.forEachIndexed { n, w ->
+        val a = node(w.k1, w.i1, w.t1); val b = node(w.k2, w.i2, w.t2)
+        if (a != null && b != null && find(user, a) == find(user, b)) done++ else if (first == null) { first = w; firstNo = n + 1 }
+    }
+    val w = first
+    if (w != null) {
+        val a = node(w.k1, w.i1, w.t1)!!; val b = node(w.k2, w.i2, w.t2)!!
+        return GuideStep(
+            "سیم ${faN(firstNo)} از ${faN(spec.size)}: «${name(w.k1, w.i1)} – ${term(w.k1, w.t1)}» را به «${name(w.k2, w.i2)} – ${term(w.k2, w.t2)}» وصل کن. اول روی ترمینال اول بزن، بعد روی ترمینال دوم. (${faN(done)} سیم از ${faN(spec.size)} انجام شده)",
+            listOf(HighlightTarget.Terminal(a.first, a.second), HighlightTarget.Terminal(b.first, b.second)))
+    }
+    // 4. everything is wired
+    val bad = assess(lesson).firstOrNull { !it.passed }
+    return if (bad == null) GuideStep("همه‌چیز درست است. «شروع شبیه‌سازی» را بزن و مدار را آزمایش کن؛ بعد «ارزیابی» را بزن.", emptyList())
+    else GuideStep("همهٔ سیم‌ها وصل شده‌اند، ولی این مورد هنوز برقرار نیست: ${bad.title}. جای قطعات و ترمینال‌ها را دوباره با دقت نگاه کن.", emptyList())
 }

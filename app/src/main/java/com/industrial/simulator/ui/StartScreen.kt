@@ -84,14 +84,14 @@ fun StartScreen(
                 }
             }
         }
-        item { HomeCard(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش، سیم‌کشی و ارزیابی", Color(0xFFB23A48)) { showLessons = true } }
         item { HomeCard(Icons.Filled.Dashboard, "کارگاه برق", "تابلو برق یا میز کار", Color(0xFF6A4C93)) { showCabinet = true } }
+        item { HomeCard(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش و ارزیابی روی میز کار", Color(0xFFB23A48)) { showLessons = true } }
         item { HomeCard(Icons.Filled.Add, "طراحی و شبیه‌سازی", "ساخت مدار فرمان و قدرت", Color(0xFFE67E00)) { showNew = true } }
         item { HomeCard(Icons.Filled.Description, "پروژه‌های آموزشی", "مدارهای آمادهٔ راه‌اندازی موتور", Color(0xFF135D8C)) { showSamples = true } }
         item { HomeCard(Icons.Filled.FolderOpen, "باز کردن پروژه", "ادامهٔ کار ذخیره‌شده", Color(0xFF546E7A), onOpen) }
         if (recents.isNotEmpty()) {
             item { Text("پروژه‌های اخیر", fontWeight = FontWeight.Bold, color = Color(0xFF37474F)) }
-            items(recents) { r -> HomeCard(Icons.Filled.Description, r.name, "پروژهٔ اخیر", Color(0xFF78909C)) { onOpenRecent(r) } }
+            items(recents) { r -> HomeCard(Icons.Filled.Description, r.name, com.industrial.simulator.project.describeLocation(r.uri), Color(0xFF78909C)) { onOpenRecent(r) } }
         }
         item { HomeCard(Icons.Filled.Info, "راهنمایی", "معرفی ساده‌ی همه‌ی بخش‌ها و روش کار با آن‌ها", Color(0xFF2E7D32)) { showParts = true } }
         item { TextButton({ showAbout = true }, Modifier.fillMaxWidth()) { Text("درباره برنامه") } }

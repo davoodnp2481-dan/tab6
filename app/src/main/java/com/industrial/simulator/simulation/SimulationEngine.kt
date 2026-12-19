@@ -422,6 +422,8 @@ object SimulationEngine {
             val u = listOf(voltageAcross(n, c.id, "R", "S"), voltageAcross(n, c.id, "S", "T"), voltageAcross(n, c.id, "T", "R"))
             return u.all { it in 300f..460f } && (u.max() - u.min()) <= 0.15f * u.max()
         }
+        // an electronic timer has polarity: phase on A1 (PH) and neutral on A2 (N); swapped, it does not work
+        if (c.type == "timer_unit" && "N" in n.labelsOf(c.id, "A1")) return false
         val v = voltageAcross(n, c.id, "A1", "A2")
         return v > 0f && v / rated(c, "coilVoltage", 220f) >= 0.7f
     }

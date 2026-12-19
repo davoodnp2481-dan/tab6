@@ -21,7 +21,7 @@ fun LessonsScreen(onBack: () -> Unit) {
     val lesson = open
     if (lesson != null) {
         BackHandler { open = null }
-        CabinetScreen(lesson) { open = null }
+        CabinetScreen(lesson, bench = true) { open = null }
         return
     }
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("cabinet", android.content.Context.MODE_PRIVATE)

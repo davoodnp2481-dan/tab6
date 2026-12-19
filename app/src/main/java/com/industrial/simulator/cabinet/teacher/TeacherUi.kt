@@ -198,7 +198,7 @@ fun TeacherPanel(
     controller: TeacherController,
     selectedPart: Int?,
     external: ((Int) -> String?)?,
-    onSettings: () -> Unit,
+    onGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui by controller.ui.collectAsState()
@@ -262,26 +262,12 @@ fun TeacherPanel(
             }
         }
         if (menu) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Surface(Modifier.padding(top = 6.dp).width(310.dp), shape = RoundedCornerShape(14.dp), color = Color(0xF2FFFFFF), shadowElevation = 6.dp) {
-                Column(Modifier.padding(6.dp)) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (cfg.muted) AvatarState.MUTED.fa else state.fa, fontSize = 11.sp, color = avatarColor(state), modifier = Modifier.padding(horizontal = 6.dp))
-                        IconButton({ controller.stopSpeaking(); bubble = false }, Modifier.size(34.dp)) { Icon(Icons.Filled.Stop, "توقف گفتار", tint = if (ui.speaking) Color(0xFFD32F2F) else Color.Gray) }
-                        IconButton({ controller.request(HelpKind.REPEAT) }, Modifier.size(34.dp)) { Icon(Icons.Filled.Replay, "تکرار توضیح") }
-                        IconButton({ details = true }, Modifier.size(34.dp), enabled = ui.diagnoses.isNotEmpty()) { Icon(Icons.Filled.Info, "جزئیات خطا") }
-                        IconButton({ controller.request(if (cfg.muted) HelpKind.UNMUTE else HelpKind.MUTE) }, Modifier.size(34.dp)) {
-                            Icon(if (cfg.muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, "سکوت")
-                        }
-                        IconButton(onSettings, Modifier.size(34.dp)) { Icon(Icons.Filled.Settings, "تنظیمات استاد") }
-                        IconButton({ menu = false }, Modifier.size(34.dp)) { Icon(Icons.Filled.ExpandLess, "جمع کردن") }
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        QUICK.forEach { (label, kind) ->
-                            AssistChip(onClick = { controller.request(kind, selectedPart, external) }, label = { Text(label, fontSize = 11.sp) })
-                        }
-                    }
-                }
-            }
+            // the teacher has one single option: the step-by-step guide
+            Button(
+                onClick = { menu = false; onGuide() },
+                modifier = Modifier.padding(top = 6.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+            ) { Text("راهنما") }
         }
     }
 

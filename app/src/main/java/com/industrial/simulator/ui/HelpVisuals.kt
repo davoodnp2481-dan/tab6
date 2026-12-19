@@ -156,8 +156,8 @@ private class HomeRow(val icon: ImageVector, val title: String, val desc: String
 @Composable
 private fun HomeVisual(hl: Int) {
     val rows = listOf(
-        HomeRow(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش، سیم‌کشی و ارزیابی", Color(0xFFB23A48)),
         HomeRow(Icons.Filled.Dashboard, "کارگاه برق", "تابلو برق یا میز کار", Color(0xFF6A4C93)),
+        HomeRow(Icons.Filled.School, "پروژه‌های کارگاهی", "آموزش و ارزیابی روی میز کار", Color(0xFFB23A48)),
         HomeRow(Icons.Filled.Add, "طراحی و شبیه‌سازی", "ساخت مدار فرمان و قدرت", Color(0xFFE67E00)),
         HomeRow(Icons.Filled.Description, "پروژه‌های آموزشی", "مدارهای آمادهٔ راه‌اندازی موتور", Color(0xFF135D8C)),
         HomeRow(Icons.Filled.FolderOpen, "باز کردن پروژه", "ادامهٔ کار ذخیره‌شده", Color(0xFF546E7A)),

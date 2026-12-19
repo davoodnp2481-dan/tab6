@@ -76,7 +76,7 @@ private fun App(vm: EditorViewModel) {
             vm.markSaved(uri.toString())
             vm.repo.addRecent(vm.state.value.project.projectName, uri.toString())
             recents = vm.repo.recents()
-            toast("ذخیره شد")
+            Toast.makeText(ctx, "ذخیره شد در: " + com.industrial.simulator.project.describeLocation(uri.toString()), Toast.LENGTH_LONG).show()
             if (leaveAfterSave) { leaveAfterSave = false; screen = "start" }
         } catch (e: Exception) {
             leaveAfterSave = false
