@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.DS_Store
+
+# signing secrets - never commit
+*.jks
+release.keystore
+ks.txt
+keystore.properties
+
