@@ -28,7 +28,7 @@ android {
         targetSdk = 34
         // Store builds pass -PappVersionCode=<n> (always increasing); local/debug builds use minutes since 1970.
         versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = "1.2.0"
+        versionName = "1.2.1"
         if (withLlama) {
             ndk { abiFilters += listOf("arm64-v8a") }
             externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
@@ -78,6 +78,10 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    // front camera for the video door phone screen
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")

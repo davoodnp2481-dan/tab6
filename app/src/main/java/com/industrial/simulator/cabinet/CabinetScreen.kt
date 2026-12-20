@@ -242,12 +242,35 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     LaunchedEffect(ringing) { com.industrial.simulator.editor.SoundFx.setBell(ringing) }
     val rt = remember { IntercomRuntime() }
     val icPlan = if (live && cab.items.any { it.kind.isIntercom }) IntercomPlan(cab, result?.coilsOn ?: emptySet()) else null
+    // the indoor screen shows the user's own face from the front camera while it is on
+    val selfie = remember { SelfieCamera() }
+    var camWanted by remember { mutableStateOf(false) }
+    var camGranted by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    var camAsked by remember { mutableStateOf(false) }
+    val camPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        camGranted = ok
+        if (!ok) Toast.makeText(context, "بدون اجازهٔ دوربین، به‌جای تصویر شما یک تصویر نمونه نشان داده می‌شود", Toast.LENGTH_LONG).show()
+    }
+    val lifecycleOwner = context as? androidx.lifecycle.LifecycleOwner
+    val orientation = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+    LaunchedEffect(camWanted, camGranted, orientation) {
+        if (camWanted && camGranted && lifecycleOwner != null) selfie.start(context, lifecycleOwner) else selfie.stop()
+    }
+    DisposableEffect(Unit) { onDispose { selfie.stop() } }
     LaunchedEffect(live) {
         rt.reset()
         while (live) {
             kotlinx.coroutines.delay(120)
-            if (rt.lockClosed(System.currentTimeMillis()) && soundOn) CabSound.play(CabSfx.LOCK_CLOSE)
+            val now = System.currentTimeMillis()
+            if (rt.lockClosed(now) && soundOn) CabSound.play(CabSfx.LOCK_CLOSE)
+            camWanted = cab.items.any { it.kind == Kind.VIN && rt.awake(it.id, now) }
+            if (camWanted && !camGranted && !camAsked) {
+                camAsked = true
+                Toast.makeText(context, "تصویر دوربین فقط روی صفحهٔ پنل نمایش داده می‌شود و ذخیره یا ارسال نمی‌شود", Toast.LENGTH_LONG).show()
+                camPermission.launch(android.Manifest.permission.CAMERA)
+            }
         }
+        camWanted = false
     }
     DisposableEffect(Unit) { onDispose { com.industrial.simulator.editor.SoundFx.stopLoops() } }
     // ---- feed the teacher (read-only: it never changes the cabinet) ----
@@ -832,8 +855,14 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                             val sx = at.x + sz.width * 0.508f; val sy = at.y + sz.height * 0.19f
                                             val sw = sz.width * 0.298f; val sh = sz.height * 0.307f
                                             drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF6C8FA3), Color(0xFF2E4655)), startY = sy, endY = sy + sh), Offset(sx, sy), Size(sw, sh))
-                                            drawCircle(Color(0xFF16232B), sh * 0.17f, Offset(sx + sw / 2, sy + sh * 0.40f))
-                                            drawRoundRect(Color(0xFF16232B), Offset(sx + sw / 2 - sw * 0.22f, sy + sh * 0.60f), Size(sw * 0.44f, sh * 0.40f), androidx.compose.ui.geometry.CornerRadius(sh * 0.2f))
+                                            val face = selfie.frame
+                                            if (face != null) {
+                                                drawImage(face, dstOffset = IntOffset(sx.toInt(), sy.toInt()), dstSize = IntSize(sw.toInt(), sh.toInt()))
+                                                drawRect(Color(0x1A2E7DAF), Offset(sx, sy), Size(sw, sh))
+                                            } else {
+                                                drawCircle(Color(0xFF16232B), sh * 0.17f, Offset(sx + sw / 2, sy + sh * 0.40f))
+                                                drawRoundRect(Color(0xFF16232B), Offset(sx + sw / 2 - sw * 0.22f, sy + sh * 0.60f), Size(sw * 0.44f, sh * 0.40f), androidx.compose.ui.geometry.CornerRadius(sh * 0.2f))
+                                            }
                                             if (rt.ringing(i.id, now)) {
                                                 val pulse = ((Math.sin(spin * 4.0) + 1) / 2).toFloat()
                                                 drawRect(Color(0xFFFFB300).copy(alpha = 0.35f + 0.55f * pulse), Offset(sx - 4f, sy - 4f), Size(sw + 8f, sh + 8f), style = Stroke(sz.width * 0.012f))
