@@ -23,6 +23,9 @@ import java.util.concurrent.Executors
 class SelfieCamera {
     var frame by mutableStateOf<ImageBitmap?>(null)
         private set
+    /** True while the lens is covered (the picture is almost completely black). */
+    var dark by mutableStateOf(false)
+        private set
     private var provider: ProcessCameraProvider? = null
     private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var running = false
@@ -64,6 +67,7 @@ class SelfieCamera {
         running = false
         try { provider?.unbindAll() } catch (_: Throwable) {}
         frame = null
+        dark = false
     }
 
     private fun convert(image: ImageProxy, mirror: Boolean): ImageBitmap {
@@ -77,6 +81,17 @@ class SelfieCamera {
         var ch = (cw * 3f / 4f).toInt()
         if (ch > turned.height) { ch = turned.height; cw = (ch * 4f / 3f).toInt() }
         val cropped = Bitmap.createBitmap(turned, (turned.width - cw) / 2, (turned.height - ch) / 2, cw, ch)
-        return Bitmap.createScaledBitmap(cropped, 320, 240, true).asImageBitmap()
+        val small = Bitmap.createScaledBitmap(cropped, 320, 240, true)
+        // average brightness of a grid of pixels; with hysteresis so a dim room does not flicker
+        var sum = 0L
+        var n = 0
+        for (yy in 6 until small.height step 24) for (xx in 8 until small.width step 32) {
+            val c = small.getPixel(xx, yy)
+            sum += (((c shr 16) and 255) * 3 + ((c shr 8) and 255) * 6 + (c and 255)) / 10
+            n++
+        }
+        val mean = if (n == 0) 255 else (sum / n).toInt()
+        dark = if (dark) mean < 34 else mean < 20
+        return small.asImageBitmap()
     }
 }

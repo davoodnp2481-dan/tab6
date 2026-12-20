@@ -360,6 +360,33 @@ data class Cabinet(
     }
 
     /** Insulation colour of each wire: blue neutral, green-yellow earth, phase colours, red for control. */
+    /** Low-voltage (door phone) wire: a pin of the outdoor panel, a signal pin of an indoor panel, the lock, or a supply output. */
+    fun isLowVoltage(l: Link) = listOf(l.a to l.at, l.b to l.bt).any { (id, t) ->
+        when (item(id)?.kind) {
+            Kind.VOUT, Kind.VLOCK -> true
+            Kind.VIN -> t != "L" && t != "N"
+            Kind.VPSU -> t == "V1" || t == "V2"
+            else -> false
+        }
+    }
+
+    /** Colour of a door phone wire, matching the coloured leads drawn on the outdoor panel. */
+    fun lowVoltageColor(l: Link): String? {
+        if (!isLowVoltage(l)) return null
+        val ends = listOf(l.a to l.at, l.b to l.bt)
+        val outdoor = mapOf("1" to "yellow", "2" to "red", "3" to "black", "4" to "white", "B1" to "blue", "B2" to "green",
+            "L1" to "brown", "L2" to "orange", "12" to "purple", "0" to "grey")
+        val indoor = mapOf("VIDEO" to "yellow", "PIN2" to "red", "GND" to "black", "AUD" to "white", "BELL" to "blue")
+        for ((id, t) in ends) if (item(id)?.kind == Kind.VOUT) outdoor[t]?.let { return it }
+        for ((id, t) in ends) when (item(id)?.kind) {
+            Kind.VIN -> indoor[t]?.let { return it }
+            Kind.VLOCK -> return if (t == "L1") "brown" else "orange"
+            Kind.VPSU -> return "purple"
+            else -> {}
+        }
+        return "grey"
+    }
+
     fun colors(links: List<Link>): List<String> {
         val parent = HashMap<String, String>()
         fun find(k: String): String = parent[k]?.let { find(it) } ?: k
@@ -382,6 +409,8 @@ data class Cabinet(
             }
         }
         return links.map { l ->
+            // door phone wires take the colour printed on the outdoor panel (unless the user repainted them)
+            lowVoltageColor(l)?.let { return@map l.color ?: it }
             val tags = net[find("${l.a}:${l.at}")].orEmpty()
             // neutral and earth colours are fixed; the user may repaint phase and control wires
             listOf("pe", "blue").firstOrNull { it in tags } ?: l.color

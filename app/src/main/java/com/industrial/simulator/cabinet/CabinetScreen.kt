@@ -699,11 +699,13 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                     hidden.addRect(Rect(it.x * u * 1f, it.y * u * 1f, (it.x + it.w) * u * 1f, (it.y + it.h) * u * 1f))
                                 }
                                 clipPath(hidden, ClipOp.Difference) {
-                                if (links[n] == picked) line(Color(0xFFFF9800), 48f)
+                                // door phone leads are thin signal wires, about half the thickness of the 220 V ones
+                                val thin = cab.isLowVoltage(links[n])
+                                if (links[n] == picked) line(Color(0xFFFF9800), if (thin) 30f else 48f)
                                 val (edge, main, shine) = insulation(colors[n])
-                                line(edge, 23f)
-                                line(main, 18f)
-                                line(shine, if (colors[n] == "pe") 8f else 4f)
+                                line(edge, if (thin) 13f else 23f)
+                                line(main, if (thin) 9.5f else 18f)
+                                line(shine, if (thin) 2.5f else if (colors[n] == "pe") 8f else 4f)
                                 }
                             }
                         }
@@ -857,8 +859,12 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                             drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF6C8FA3), Color(0xFF2E4655)), startY = sy, endY = sy + sh), Offset(sx, sy), Size(sw, sh))
                                             val face = selfie.frame
                                             if (face != null) {
-                                                drawImage(face, dstOffset = IntOffset(sx.toInt(), sy.toInt()), dstSize = IntSize(sw.toInt(), sh.toInt()))
-                                                drawRect(Color(0x1A2E7DAF), Offset(sx, sy), Size(sw, sh))
+                                                // a hand over the lens leaves the screen black
+                                                if (selfie.dark) drawRect(Color.Black, Offset(sx, sy), Size(sw, sh))
+                                                else {
+                                                    drawImage(face, dstOffset = IntOffset(sx.toInt(), sy.toInt()), dstSize = IntSize(sw.toInt(), sh.toInt()))
+                                                    drawRect(Color(0x1A2E7DAF), Offset(sx, sy), Size(sw, sh))
+                                                }
                                             } else {
                                                 drawCircle(Color(0xFF16232B), sh * 0.17f, Offset(sx + sw / 2, sy + sh * 0.40f))
                                                 drawRoundRect(Color(0xFF16232B), Offset(sx + sw / 2 - sw * 0.22f, sy + sh * 0.60f), Size(sw * 0.44f, sh * 0.40f), androidx.compose.ui.geometry.CornerRadius(sh * 0.2f))
@@ -1491,6 +1497,10 @@ private fun insulation(name: String): Triple<Color, Color, Color> = when (name) 
     "grey" -> Triple(Color(0xFF5E6166), Color(0xFFA5A8AC), Color(0xFFD6D8DB))
     "blue" -> Triple(Color(0xFF083A80), Color(0xFF1469E1), Color(0xFF5A9CF5))
     "orange" -> Triple(Color(0xFF8A3B00), Color(0xFFFF8F00), Color(0xFFFFC04D))
+    "yellow" -> Triple(Color(0xFF8A7400), Color(0xFFFFD600), Color(0xFFFFF176))
+    "white" -> Triple(Color(0xFF6E6E6E), Color(0xFFEDEDED), Color(0xFFFFFFFF))
+    "green" -> Triple(Color(0xFF0B4D14), Color(0xFF1FA03A), Color(0xFF6FD98A))
+    "purple" -> Triple(Color(0xFF3B1A6B), Color(0xFF8A4FE0), Color(0xFFC3A0F5))
     "pe" -> Triple(Color(0xFF1B5A1E), Color(0xFFFAD700), Color(0xFF1E9632))
     else -> Triple(Color(0xFF8A0009), Color(0xFFE60A14), Color(0xFFFF5A60))
 }
