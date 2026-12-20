@@ -258,7 +258,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     val plate = if (bench) floatArrayOf(173f / 1536, 42f / 1024, 1191f / 1536, 573f / 1024) else floatArrayOf(100f / 1498, 108f / 970, 625f / 1498, 742f / 970)
     val railImg = ImageBitmap.imageResource(R.drawable.cab_rail)
     val ductImg = ImageBitmap.imageResource(R.drawable.cab_duct)
-    val pictures = remember { listOf("contactor", "aux", "thermal", "ebar", "nbar", "term", "gland", "cable1", "cable3", "copper",
+    val pictures = remember { listOf("contactor", "aux", "thermal", "ebar", "nbar", "term", "gland", "cable1", "cable3", "src1", "src3", "copper",
         "bxlamp", "bxss", "bxstart", "bxstop", "timer2", "tester", "cap", "photo", "photocloth", "motor", "motor1", "start", "stop", "w_red", "w_brown", "w_black", "w_grey", "w_blue", "w_pe").associateWith {
         ImageBitmap.imageResource(context.resources, when (it) { "motor" -> R.drawable.motor_3ph; "motor1" -> R.drawable.motor_1ph; "start" -> R.drawable.pic_pb_start; "stop" -> R.drawable.pic_pb_stop; else -> context.resources.getIdentifier("cab_$it", "drawable", context.packageName) })
     } }
@@ -378,15 +378,15 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
         }
         val groups = listOfNotNull(
             "ریل و داکت" to listOf(Kind.RAIL, Kind.DUCT),
+            "اتصالات و منبع" to listOf(Kind.TERMINAL, Kind.NBAR, Kind.EBAR, Kind.GLAND),
             "حفاظت" to listOf(Kind.MCB1, Kind.MCB3, Kind.RCD, Kind.MCCB, Kind.THERMAL),
             "فرمان و قدرت" to listOf(Kind.CONTACTOR, Kind.AUX, Kind.TIMER, Kind.PHASEREL),
             "شستی و چراغ سیگنال" to listOf(Kind.BSTART, Kind.BSTOP, Kind.BSS, Kind.BLAMP),
             if (!bench) "روی درب تابلو" to listOf(Kind.LAMP, Kind.VOLT, Kind.SELECTOR) else null,
             if (bench) "کلید و لامپ ساختمانی" to listOf(Kind.SW1, Kind.BELL, Kind.SW2, Kind.SW3, Kind.SWX, Kind.BULB) else null,
-            "اتصالات و منبع" to listOf(Kind.TERMINAL, Kind.NBAR, Kind.EBAR, Kind.GLAND),
             "بار و ابزار" to listOf(Kind.MOTOR, Kind.MOTOR1, Kind.CAP, Kind.PHOTO),
         )
-        fun addPart(k: Kind) {
+        fun addPart(k: Kind, phases: Int = 0) {
             val next = cab.add(k, cab.item(sel)?.let { it.rail ?: it.id }, cab.panelOf(toMm(Offset(view.width / 2f, view.height / 2f)).x))
             val problem = when {
                 bench && k.isDoor -> "${k.title} فقط روی درب تابلو نصب می‌شود"
@@ -394,7 +394,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                 else -> null
             }
             if (problem != null) Toast.makeText(context, problem, Toast.LENGTH_SHORT).show()
-            else { cab = next; sel = next.items.last().id }   // the library stays open for the next part
+            else { val newId = next.items.last().id; cab = if (k == Kind.GLAND && phases != 0) next.cable(newId, phases) else next; sel = newId }   // the library stays open for the next part
         }
         val wire = picked
         if (wire != null && wire in cab.wires) TextButton({
@@ -799,18 +799,18 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                     if (i.kind == Kind.RAIL) strip(railImg, len, th, 190, 190, 186) else strip(ductImg, len, th, 100, 300, 78)
                                 }
                                 i.kind == Kind.GLAND -> {
+                                    // the incoming supply: the cable picture with its terminal block, screws on the board's terminal points
                                     withTransform({ translate(cx * u, cy * u); rotate(cab.quarter(i) * 90f, Offset.Zero) }) {
-                                        val joint = Offset(0f, 80f)
-                                        drawLine(Color(0xFF1C1C1F), joint, Offset(0f, 600f), 340f, StrokeCap.Round)
-                                        val names = cab.cores(i)
-                                        names.forEachIndexed { k, name ->
-                                            val x = (i.w * (k + 1f) / (names.size + 1) - i.w / 2f) * u
-                                            val bare = Offset(x, (-i.h / 2f + 6) * u)
-                                            val core = Path().apply { moveTo(joint.x, joint.y); cubicTo(joint.x, bare.y + 100f, bare.x, joint.y, bare.x, bare.y) }
-                                            val shade = insulation(when (name) { "L", "L1" -> "brown"; "L2" -> "black"; "L3" -> "grey"; "N" -> "blue"; else -> "pe" })
-                                            drawPath(core, shade.second, style = Stroke(62f, cap = StrokeCap.Round))
-                                            if (name == "PE") drawPath(core, shade.third, style = Stroke(22f))
-                                            drawLine(Color(0xFFC8702E), bare, Offset(x, -i.h / 2f * u), 28f)
+                                        val n = cab.cores(i).size
+                                        if (n > 0) {
+                                            val three = i.cable == 3
+                                            val img = pictures.getValue(if (three) "src3" else "src1")
+                                            val imgW = if (three) 420f else 398f
+                                            val row = if (three) 123f else 143.5f
+                                            val pitchPx = if (three) 57f else 79.5f
+                                            val sc = (i.w.toFloat() / (n + 1)) * u / pitchPx
+                                            drawImage(img, dstOffset = IntOffset((-imgW * sc / 2f).toInt(), (-i.h / 2f * u - row * sc).toInt()),
+                                                dstSize = IntSize((imgW * sc).toInt(), (img.height * sc).toInt()))
                                         }
                                     }
                                 }
@@ -1035,15 +1035,16 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             groups.forEach { (name, kinds) ->
                                 Text(name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF455A64), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                                kinds.forEach { k ->
+                                kinds.flatMap { if (it == Kind.GLAND) listOf(it to 3, it to 1) else listOf(it to 0) }.forEach { (k, phases) ->
+                                    val label = when (phases) { 3 -> "منبع ورودی سه‌فاز"; 1 -> "منبع ورودی تک‌فاز"; else -> k.title }
                                     Surface(
-                                        Modifier.fillMaxWidth().clickable { addPart(k) },
+                                        Modifier.fillMaxWidth().clickable { addPart(k, phases) },
                                         shape = RoundedCornerShape(10.dp), color = Color(0xFFF2F5F8), tonalElevation = 1.dp,
                                     ) {
                                         Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            val res = context.resources.getIdentifier(thumbnail(k), "drawable", context.packageName)
-                                            if (res != 0) Image(painterResource(res), k.title, Modifier.size(54.dp))
-                                            Text(k.title, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            val res = context.resources.getIdentifier(if (phases == 1) "cab_cable1" else thumbnail(k), "drawable", context.packageName)
+                                            if (res != 0) Image(painterResource(res), label, Modifier.size(54.dp))
+                                            Text(label, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
                                 }
@@ -1147,8 +1148,8 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                         }
                                     }
                                     Kind.GLAND -> Row {
-                                        TextButton({ cab = cab.cable(item.id, 3) }) { Text("کابل سه‌فاز") }
-                                        TextButton({ cab = cab.cable(item.id, 1) }) { Text("کابل تکفاز") }
+                                        TextButton({ cab = cab.cable(item.id, 3) }) { Text("منبع سه‌فاز") }
+                                        TextButton({ cab = cab.cable(item.id, 1) }) { Text("منبع تک‌فاز") }
                                     }
                                     Kind.RAIL, Kind.DUCT -> Row {
                                         TextButton({ cab = cab.resize(item.id, 25) }) { Text("بلندتر") }

@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
@@ -44,7 +43,6 @@ private fun App(vm: EditorViewModel) {
     var recents by remember { mutableStateOf(vm.repo.recents()) }
     var confirmNew by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.repo.clearRecovery() }   // no restore prompt any more
-    var splash by rememberSaveable { mutableStateOf(true) }
     var confirmExit by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var leaveAfterSave by remember { mutableStateOf(false) }
@@ -93,12 +91,6 @@ private fun App(vm: EditorViewModel) {
     val doSave = {
         val u = vm.state.value.fileUri
         if (u != null) writeTo(Uri.parse(u)) else doSaveAs()
-    }
-
-    if (splash) {
-        SplashScreen()
-        LaunchedEffect(Unit) { delay(2200); splash = false }
-        return
     }
 
     // Back on the start page: ask before leaving the app

@@ -3,7 +3,7 @@ package com.industrial.simulator.ui
 /** Edit these values to change the start page and the About screen. */
 object AppInfo {
     const val NAME = "مدارستان"
-    const val VERSION = "1.1.0"
+    const val VERSION = "1.1.1"
     const val DEVELOPER = "Davood Najafabadi"
     const val EMAIL = "davoodnp2483@gmail.com"
     const val COPYRIGHT = "© 2026 Davood Najafabadi"
