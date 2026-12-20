@@ -43,7 +43,9 @@ enum class Kind(val title: String, val w: Int, val h: Int, private val px: Strin
     CAP("خازن", 96, 156, "0,0,100,100", "a:35,93 b:58,93"),
     MOTOR1("موتور تک‌فاز", 200, 210, "0,0,420,440", "L:180,61 N:215,61 PE:249,61"),
     /** Door-bell push: a wall key that only stays closed while it is held. */
-    BELL("کلید زنگ", 60, 74, "0,0,100,100", "a:37,9 b:62,9");
+    BELL("کلید زنگ", 60, 74, "0,0,100,100", "a:37,9 b:62,9"),
+    /** Electric alarm bell (school bell): a 220 V load that rings while it is energised. */
+    ALARM("زنگ اخبار", 60, 104, "0,0,100,100", "L:26.2,2.5 N:73.9,2.5");
 
     val isDevice get() = this in listOf(MCB1, MCB3, CONTACTOR, TIMER, TERMINAL, RCD, PHASEREL)
     val isDoor get() = this == LAMP || this == VOLT || this == SELECTOR

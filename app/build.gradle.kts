@@ -28,7 +28,7 @@ android {
         targetSdk = 34
         // Store builds pass -PappVersionCode=<n> (always increasing); local/debug builds use minutes since 1970.
         versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = "1.1.1"
+        versionName = "1.1.2"
         if (withLlama) {
             ndk { abiFilters += listOf("arm64-v8a") }
             externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }

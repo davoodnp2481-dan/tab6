@@ -72,14 +72,17 @@ object SoundFx {
     // ---- continuous sounds: motor hum + buzzer, mixed by one background thread ----
     @Volatile private var humSpeed = 0f
     @Volatile private var buzzOn = false
+    @Volatile private var bellOn = false
     @Volatile private var loop: Thread? = null
 
     fun setMotor(speed: Float) { humSpeed = speed; ensureLoop() }
     fun setBuzz(on: Boolean) { buzzOn = on; ensureLoop() }
-    fun stopLoops() { humSpeed = 0f; buzzOn = false }
+    /** Electric alarm bell: a hammer hitting the metal dome about 24 times a second. */
+    fun setBell(on: Boolean) { bellOn = on; ensureLoop() }
+    fun stopLoops() { humSpeed = 0f; buzzOn = false; bellOn = false }
 
     @Synchronized private fun ensureLoop() {
-        if (loop != null || (humSpeed < 0.01f && !buzzOn)) return
+        if (loop != null || (humSpeed < 0.01f && !buzzOn && !bellOn)) return
         val t = Thread { runLoop() }
         loop = t
         t.isDaemon = true
@@ -107,10 +110,15 @@ object SoundFx {
             var sm = 0.0      // smoothed speed: the sound spins up and coasts down like the picture
             var fan = 0.0     // low-passed noise = air from the fan
             var idle = 0
+            val bp = DoubleArray(4)   // partials of the bell dome (inharmonic, like real metal)
+            var strike = 0            // samples since the hammer last hit
+            var hit = 0               // hit counter: every hit is a little different
+            var wasBell = 0.0         // smoothed on/off so the bell does not click
             while (true) {
                 val target = humSpeed.toDouble()
                 val bz = buzzOn
-                if (target < 0.01 && sm < 0.01 && !bz) { if (++idle > 8) break } else idle = 0
+                val bellTarget = if (bellOn) 1.0 else 0.0
+                if (target < 0.01 && sm < 0.01 && !bz && bellTarget == 0.0 && wasBell < 0.003) { if (++idle > 8) break } else idle = 0
                 for (i in buf.indices) {
                     sm += (target - sm) * 0.0006
                     ph += 2 * PI * (55.0 + 110.0 * sm) / SR
@@ -119,6 +127,20 @@ object SoundFx {
                     pb += 2 * PI * 440.0 / SR
                     fan += (Random.nextDouble(-1.0, 1.0) - fan) * 0.10
                     var v = 0.0
+                    wasBell += (bellTarget - wasBell) * 0.004
+                    if (wasBell > 0.003) {
+                        if (strike == 0) hit++
+                        val t = strike / SR.toDouble()
+                        val env = exp(-t / 0.045)
+                        val lvl = 0.85 + 0.15 * sin(hit * 1.7)
+                        val f0 = 1050.0
+                        bp[0] += 2 * PI * f0 / SR; bp[1] += 2 * PI * f0 * 2.76 / SR
+                        bp[2] += 2 * PI * f0 * 5.40 / SR; bp[3] += 2 * PI * f0 * 8.93 / SR
+                        val ring = sin(bp[0]) + 0.65 * sin(bp[1]) + 0.40 * sin(bp[2]) + 0.22 * sin(bp[3])
+                        val click = if (strike < 60) Random.nextDouble(-1.0, 1.0) * (1.0 - strike / 60.0) else 0.0
+                        v += wasBell * lvl * (0.17 * env * ring + 0.22 * click)
+                        if (++strike >= SR / 24) strike = 0
+                    }
                     if (sm >= 0.004) {
                         val amp = 0.24 * min(1.0, sm * 1.5)
                         v += amp * (0.55 * sin(ph) + 0.30 * sin(2 * ph) + 0.20 * sin(3 * ph) +

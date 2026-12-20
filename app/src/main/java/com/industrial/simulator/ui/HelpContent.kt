@@ -112,6 +112,7 @@ private val P_SW3 = PartSpec(Kind.SW3, R.drawable.cab_swc)
 private val P_SWX = PartSpec(Kind.SWX, R.drawable.cab_swd)
 private val P_BELL = PartSpec(Kind.BELL, R.drawable.cab_swa)
 private val P_BULB = PartSpec(Kind.BULB, R.drawable.cab_bulb)
+private val P_ALARM = PartSpec(Kind.ALARM, R.drawable.cab_alarm)
 
 // ------------------------------------------------------------------ the topics
 
@@ -301,6 +302,7 @@ object HelpContent {
                 PartInfo(P_SWX, "کلید صلیبی", "برای کنترل از سه جا یا بیشتر.", "L1a، L1b، L2a، L2b.", "بین دو کلید تبدیل قرار می‌گیرد.", "مسیر دو سیم را صلیبی عوض می‌کند."),
                 PartInfo(P_BELL, "شستی زنگ", "کلید لحظه‌ای برای زنگ.", "a و b.", "در مسیر زنگ یا لامپ.", "تا نگه دارید وصل است."),
                 PartInfo(P_BULB, "لامپ و سرپیچ", "مصرف‌کننده‌ی ساده.", "x1 و x2.", "فاز و نول.", "با ۲۲۰ ولت روشن می‌شود.")),
+                PartInfo(P_ALARM, "زنگ اخبار", "زنگ برقی مدرسه و کارگاه.", "L و N.", "فاز و نول؛ معمولاً پشت شستی زنگ.", "با ۲۲۰ ولت صدا می‌دهد و می‌لرزد.")),
         ),
     )
 

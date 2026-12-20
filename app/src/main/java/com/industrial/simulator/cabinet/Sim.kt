@@ -104,6 +104,7 @@ private fun Cabinet.resolveEnd(id: Int, n: String, stopped: Set<Int>, mk: (Strin
         Kind.SW3 -> TerminalRef(comp("$id", "S$id", "sw_two_way"), n)
         Kind.SWX -> TerminalRef(comp("$id", "S$id", "sw_cross"), n)
         Kind.BULB -> TerminalRef(comp("$id", "H$id", "coil"), if (n == "x1") "A1" else "A2")
+        Kind.ALARM -> TerminalRef(comp("$id", "H$id", "coil"), if (n == "L") "A1" else "A2")
         Kind.PHASEREL -> TerminalRef(comp("$id", "KF$id", "phase_mon"), n)
         Kind.TERMINAL -> TerminalRef(comp("$id", "X$id", "terminal"), if (n == "a") "1" else "2")
         Kind.NBAR, Kind.EBAR -> TerminalRef(comp("$id", "B$id", "terminal"), "1")

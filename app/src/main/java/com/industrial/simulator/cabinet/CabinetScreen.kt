@@ -238,6 +238,8 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     var soundOn by remember { mutableStateOf(true) }
     val motorSpeed = if (live && soundOn) (result?.speed?.values?.maxOrNull() ?: 0f) else 0f
     LaunchedEffect(motorSpeed) { com.industrial.simulator.editor.SoundFx.setMotor(motorSpeed) }
+    val ringing = live && soundOn && cab.items.any { it.kind == Kind.ALARM && result?.coilsOn?.contains("${it.id}") == true }
+    LaunchedEffect(ringing) { com.industrial.simulator.editor.SoundFx.setBell(ringing) }
     DisposableEffect(Unit) { onDispose { com.industrial.simulator.editor.SoundFx.stopLoops() } }
     // ---- feed the teacher (read-only: it never changes the cabinet) ----
     val tParts = remember(cab) { cab.toTeacherParts() }
@@ -258,7 +260,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     val plate = if (bench) floatArrayOf(173f / 1536, 42f / 1024, 1191f / 1536, 573f / 1024) else floatArrayOf(100f / 1498, 108f / 970, 625f / 1498, 742f / 970)
     val railImg = ImageBitmap.imageResource(R.drawable.cab_rail)
     val ductImg = ImageBitmap.imageResource(R.drawable.cab_duct)
-    val pictures = remember { listOf("contactor", "aux", "thermal", "ebar", "nbar", "term", "gland", "cable1", "cable3", "src1", "src3", "copper",
+    val pictures = remember { listOf("contactor", "aux", "thermal", "ebar", "nbar", "term", "gland", "cable1", "cable3", "src1", "src3", "alarm", "copper",
         "bxlamp", "bxss", "bxstart", "bxstop", "timer2", "tester", "cap", "photo", "photocloth", "motor", "motor1", "start", "stop", "w_red", "w_brown", "w_black", "w_grey", "w_blue", "w_pe").associateWith {
         ImageBitmap.imageResource(context.resources, when (it) { "motor" -> R.drawable.motor_3ph; "motor1" -> R.drawable.motor_1ph; "start" -> R.drawable.pic_pb_start; "stop" -> R.drawable.pic_pb_stop; else -> context.resources.getIdentifier("cab_$it", "drawable", context.packageName) })
     } }
@@ -383,7 +385,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
             "فرمان و قدرت" to listOf(Kind.CONTACTOR, Kind.AUX, Kind.TIMER, Kind.PHASEREL),
             "شستی و چراغ سیگنال" to listOf(Kind.BSTART, Kind.BSTOP, Kind.BSS, Kind.BLAMP),
             if (!bench) "روی درب تابلو" to listOf(Kind.LAMP, Kind.VOLT, Kind.SELECTOR) else null,
-            if (bench) "کلید و لامپ ساختمانی" to listOf(Kind.SW1, Kind.BELL, Kind.SW2, Kind.SW3, Kind.SWX, Kind.BULB) else null,
+            if (bench) "کلید و لامپ ساختمانی" to listOf(Kind.SW1, Kind.BELL, Kind.SW2, Kind.SW3, Kind.SWX, Kind.BULB, Kind.ALARM) else null,
             "بار و ابزار" to listOf(Kind.MOTOR, Kind.MOTOR1, Kind.CAP, Kind.PHOTO),
         )
         fun addPart(k: Kind, phases: Int = 0) {
@@ -774,6 +776,24 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 val q = if (i.kind == Kind.MCCB) floatArrayOf(0.43f, 0.29f, 0.19f, 0.32f) else floatArrayOf(0.54f, 0.42f, 0.46f, 0.35f)
                                 drawImage(other, IntOffset((q[0] * other.width).toInt(), (q[1] * other.height).toInt()), IntSize((q[2] * other.width).toInt(), (q[3] * other.height).toInt()),
                                     IntOffset((at.x + q[0] * sz.width).toInt(), (at.y + q[1] * sz.height).toInt()), IntSize((q[2] * sz.width).toInt(), (q[3] * sz.height).toInt()), alpha = off)
+                            } else if (i.kind == Kind.ALARM) {
+                                // the bell shakes and sends out sound waves while it is energised (same state that drives the sound)
+                                val ring = live && result?.coilsOn?.contains("${i.id}") == true
+                                val jx = if (ring) (Math.sin(spin * 2.3) * sz.width * 0.012).toFloat() else 0f
+                                drawImage(pictures.getValue("alarm"), dstOffset = IntOffset((at.x + jx).toInt(), at.y.toInt()), dstSize = IntSize(sz.width.toInt(), sz.height.toInt()))
+                                if (ring) {
+                                    val dome = Offset(at.x + sz.width * 0.5f, at.y + sz.height * 0.72f)
+                                    for (k in 0..2) {
+                                        val ph = ((spin * 0.9 + k * 2.1) % 6.2831853) / 6.2831853
+                                        val r = sz.width * (0.55f + 0.35f * ph.toFloat())
+                                        val a = (0.8f * (1f - ph.toFloat())).coerceIn(0f, 0.8f)
+                                        for (side in listOf(-1f, 1f)) {
+                                            drawArc(Color(0xFFFFB300).copy(alpha = a), if (side < 0) 150f else -30f, 60f, false,
+                                                Offset(dome.x - r, dome.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r),
+                                                style = androidx.compose.ui.graphics.drawscope.Stroke(sz.width * 0.018f, cap = StrokeCap.Round))
+                                        }
+                                    }
+                                }
                             } else if (i.kind == Kind.PHOTO || i.kind == Kind.CAP) {
                                 drawImage(pictures.getValue(if (i.kind == Kind.PHOTO) "photo" else "cap"), dstOffset = IntOffset(at.x.toInt(), at.y.toInt()), dstSize = IntSize(sz.width.toInt(), sz.height.toInt()))
                                 if (i.kind == Kind.PHOTO) {
@@ -1334,7 +1354,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                 Stepper("فاصلهٔ قطعات", cab.deviceGap, 1, 0..50) { cab = cab.copy(deviceGap = it) }
                 TextButton({ cab = cab.copy(wires = emptyList()) }) { Text("حذف همهٔ سیم‌ها") }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("صدای موتور", Modifier.weight(1f))
+                    Text("صدای موتور و زنگ", Modifier.weight(1f))
                     Switch(soundOn, { soundOn = it })
                 }
                 Text("ابعاد قطعات تقریبی و آموزشی است.", fontSize = 12.sp)
@@ -1413,7 +1433,7 @@ private fun thumbnail(k: Kind) = when (k) {
     Kind.RAIL -> "cab_rail"; Kind.DUCT -> "cab_duct"; Kind.MCB1 -> "cab_mcb1on"; Kind.MCB3 -> "cab_mcb3on"; Kind.PHASEREL -> "cab_relay"; Kind.SELECTOR -> "cab_self"; Kind.SW1, Kind.BELL -> "cab_swa"; Kind.SW2 -> "cab_swb"; Kind.SW3 -> "cab_swc"; Kind.SWX -> "cab_swd"; Kind.BULB -> "cab_bulb"; Kind.RCD -> "cab_rcdon"
     Kind.MCCB -> "cab_mccbon"; Kind.THERMAL -> "cab_thermal"; Kind.CONTACTOR -> "cab_contactor"; Kind.AUX -> "cab_aux"; Kind.TIMER -> "cab_timer2"; Kind.MOTOR -> "motor_3ph"; Kind.MOTOR1 -> "motor_1ph"; Kind.PROBE -> "cab_tester"; Kind.CAP -> "cab_cap"; Kind.PHOTO -> "cab_photo"; Kind.BLAMP -> "cab_bxlamp"; Kind.BSS -> "cab_bxss"; Kind.BSTART -> "cab_bxstart"; Kind.BSTOP -> "cab_bxstop"
     Kind.START -> "pic_pb_start"; Kind.STOP -> "pic_pb_stop"; Kind.LAMP -> "cab_lampf1"; Kind.VOLT -> "cab_voltf"; Kind.TERMINAL -> "cab_term"
-    Kind.NBAR -> "cab_nbar"; Kind.EBAR -> "cab_ebar"; Kind.GLAND -> "cab_cable3"; else -> "cab_contactor"
+    Kind.NBAR -> "cab_nbar"; Kind.EBAR -> "cab_ebar"; Kind.GLAND -> "cab_cable3"; Kind.ALARM -> "cab_alarm"; else -> "cab_contactor"
 }
 
 /** Component art from the animated view, fitted to the footprint (drawing units = 0.1 mm). */
