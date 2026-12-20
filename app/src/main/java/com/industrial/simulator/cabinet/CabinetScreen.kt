@@ -240,6 +240,15 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     LaunchedEffect(motorSpeed) { com.industrial.simulator.editor.SoundFx.setMotor(motorSpeed) }
     val ringing = live && soundOn && cab.items.any { it.kind == Kind.ALARM && result?.coilsOn?.contains("${it.id}") == true }
     LaunchedEffect(ringing) { com.industrial.simulator.editor.SoundFx.setBell(ringing) }
+    val rt = remember { IntercomRuntime() }
+    val icPlan = if (live && cab.items.any { it.kind.isIntercom }) IntercomPlan(cab, result?.coilsOn ?: emptySet()) else null
+    LaunchedEffect(live) {
+        rt.reset()
+        while (live) {
+            kotlinx.coroutines.delay(120)
+            if (rt.lockClosed(System.currentTimeMillis()) && soundOn) CabSound.play(CabSfx.LOCK_CLOSE)
+        }
+    }
     DisposableEffect(Unit) { onDispose { com.industrial.simulator.editor.SoundFx.stopLoops() } }
     // ---- feed the teacher (read-only: it never changes the cabinet) ----
     val tParts = remember(cab) { cab.toTeacherParts() }
@@ -260,7 +269,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
     val plate = if (bench) floatArrayOf(173f / 1536, 42f / 1024, 1191f / 1536, 573f / 1024) else floatArrayOf(100f / 1498, 108f / 970, 625f / 1498, 742f / 970)
     val railImg = ImageBitmap.imageResource(R.drawable.cab_rail)
     val ductImg = ImageBitmap.imageResource(R.drawable.cab_duct)
-    val pictures = remember { listOf("contactor", "aux", "thermal", "ebar", "nbar", "term", "gland", "cable1", "cable3", "src1", "src3", "alarm", "copper",
+    val pictures = remember { listOf("contactor", "aux", "thermal", "ebar", "nbar", "term", "gland", "cable1", "cable3", "src1", "src3", "alarm", "vin", "vout", "vpsu", "vlockc", "vlocko", "copper",
         "bxlamp", "bxss", "bxstart", "bxstop", "timer2", "tester", "cap", "photo", "photocloth", "motor", "motor1", "start", "stop", "w_red", "w_brown", "w_black", "w_grey", "w_blue", "w_pe").associateWith {
         ImageBitmap.imageResource(context.resources, when (it) { "motor" -> R.drawable.motor_3ph; "motor1" -> R.drawable.motor_1ph; "start" -> R.drawable.pic_pb_start; "stop" -> R.drawable.pic_pb_stop; else -> context.resources.getIdentifier("cab_$it", "drawable", context.packageName) })
     } }
@@ -385,10 +394,16 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
             "فرمان و قدرت" to listOf(Kind.CONTACTOR, Kind.AUX, Kind.TIMER, Kind.PHASEREL),
             "شستی و چراغ سیگنال" to listOf(Kind.BSTART, Kind.BSTOP, Kind.BSS, Kind.BLAMP),
             if (!bench) "روی درب تابلو" to listOf(Kind.LAMP, Kind.VOLT, Kind.SELECTOR) else null,
-            if (bench) "کلید و لامپ ساختمانی" to listOf(Kind.SW1, Kind.BELL, Kind.SW2, Kind.SW3, Kind.SWX, Kind.BULB, Kind.ALARM) else null,
+            if (bench) "کلید و لامپ ساختمانی" to listOf(Kind.SW1, Kind.BELL, Kind.SW2, Kind.SW3, Kind.SWX, Kind.BULB, Kind.ALARM, Kind.VOUT) else null,
             "بار و ابزار" to listOf(Kind.MOTOR, Kind.MOTOR1, Kind.CAP, Kind.PHOTO),
         )
         fun addPart(k: Kind, phases: Int = 0) {
+            if (phases == 9) {
+                if (!bench) { Toast.makeText(context, "در بازکن تصویری فقط روی میز کار قرار می‌گیرد", Toast.LENGTH_SHORT).show(); return }
+                cab = cab.addIntercom(cab.panelOf(toMm(Offset(view.width / 2f, view.height / 2f)).x))
+                sel = cab.items.last().id
+                return
+            }
             val next = cab.add(k, cab.item(sel)?.let { it.rail ?: it.id }, cab.panelOf(toMm(Offset(view.width / 2f, view.height / 2f)).x))
             val problem = when {
                 bench && k.isDoor -> "${k.title} فقط روی درب تابلو نصب می‌شود"
@@ -488,6 +503,26 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 }
                                 touch = target.id to Offset((k + 0.5f) / 4f, 0.52f)
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            if (target != null && (kind == Kind.VOUT || kind == Kind.VIN)) {
+                                val pm = toMm(down.position)
+                                val ux = (pm.x - target.x) / target.w
+                                val uy = (pm.y - target.y) / target.h
+                                val btn = when {
+                                    kind == Kind.VOUT && ux in 0.14f..0.52f && uy in 0.645f..0.730f -> "o1"
+                                    kind == Kind.VOUT && ux in 0.14f..0.52f && uy in 0.740f..0.825f -> "o2"
+                                    kind == Kind.VIN && Math.abs(ux - 0.874f) * target.w < 7f && Math.abs(uy - 0.45f) * target.h < 5.5f -> "open"
+                                    else -> null
+                                }
+                                if (btn != null) {
+                                    pressed = pressed + "${target.id}$btn"
+                                    val plan = IntercomPlan(cab, result?.coilsOn ?: emptySet())
+                                    val now = System.currentTimeMillis()
+                                    val sfx = if (btn == "open") rt.openPressed(plan, target.id, now) ?: CabSfx.BUTTON
+                                    else rt.callPressed(plan, target.id, btn.drop(1).toInt(), now)
+                                    if (soundOn) CabSound.play(sfx)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
                             }
                             if (kind == Kind.START || kind == Kind.STOP || kind == Kind.BELL) pressed = pressed + key
                             if (kind == Kind.THERMAL && target != null) {
@@ -776,6 +811,45 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 val q = if (i.kind == Kind.MCCB) floatArrayOf(0.43f, 0.29f, 0.19f, 0.32f) else floatArrayOf(0.54f, 0.42f, 0.46f, 0.35f)
                                 drawImage(other, IntOffset((q[0] * other.width).toInt(), (q[1] * other.height).toInt()), IntSize((q[2] * other.width).toInt(), (q[3] * other.height).toInt()),
                                     IntOffset((at.x + q[0] * sz.width).toInt(), (at.y + q[1] * sz.height).toInt()), IntSize((q[2] * sz.width).toInt(), (q[3] * sz.height).toInt()), alpha = off)
+                            } else if (i.kind.isIntercom) {
+                                val now = System.currentTimeMillis()
+                                val mains = live && "${i.id}" in (result?.coilsOn ?: emptySet())
+                                fun dst() = Pair(IntOffset(at.x.toInt(), at.y.toInt()), IntSize(sz.width.toInt(), sz.height.toInt()))
+                                when (i.kind) {
+                                    Kind.VOUT -> {
+                                        drawImage(pictures.getValue("vout"), dstOffset = dst().first, dstSize = dst().second)
+                                        if (live) {
+                                            if (icPlan != null && i.id in icPlan.outdoorPowered) drawCircle(Color(0xFF3DDC84), sz.width * 0.014f, Offset(at.x + sz.width * 0.085f, at.y + sz.height * 0.06f))
+                                            for ((top, b) in listOf(0.654f to "o1", 0.750f to "o2")) if ("${i.id}$b" in pressed)
+                                                drawRect(Color(0x66FFFFFF), Offset(at.x + sz.width * 0.158f, at.y + sz.height * top), Size(sz.width * 0.339f, sz.height * 0.063f))
+                                        }
+                                    }
+                                    Kind.VIN -> {
+                                        drawImage(pictures.getValue("vin"), dstOffset = dst().first, dstSize = dst().second)
+                                        if (mains) drawCircle(Color(0xFF3DDC84), sz.width * 0.008f, Offset(at.x + sz.width * 0.875f, at.y + sz.height * 0.147f))
+                                        if (mains && rt.awake(i.id, now)) {
+                                            // the screen shows the visitor at the door
+                                            val sx = at.x + sz.width * 0.508f; val sy = at.y + sz.height * 0.19f
+                                            val sw = sz.width * 0.298f; val sh = sz.height * 0.307f
+                                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF6C8FA3), Color(0xFF2E4655)), startY = sy, endY = sy + sh), Offset(sx, sy), Size(sw, sh))
+                                            drawCircle(Color(0xFF16232B), sh * 0.17f, Offset(sx + sw / 2, sy + sh * 0.40f))
+                                            drawRoundRect(Color(0xFF16232B), Offset(sx + sw / 2 - sw * 0.22f, sy + sh * 0.60f), Size(sw * 0.44f, sh * 0.40f), androidx.compose.ui.geometry.CornerRadius(sh * 0.2f))
+                                            if (rt.ringing(i.id, now)) {
+                                                val pulse = ((Math.sin(spin * 4.0) + 1) / 2).toFloat()
+                                                drawRect(Color(0xFFFFB300).copy(alpha = 0.35f + 0.55f * pulse), Offset(sx - 4f, sy - 4f), Size(sw + 8f, sh + 8f), style = Stroke(sz.width * 0.012f))
+                                            }
+                                        }
+                                        if ("${i.id}open" in pressed) drawCircle(Color(0x66FFFFFF), sz.width * 0.03f, Offset(at.x + sz.width * 0.874f, at.y + sz.height * 0.45f))
+                                    }
+                                    Kind.VPSU -> {
+                                        drawImage(pictures.getValue("vpsu"), dstOffset = dst().first, dstSize = dst().second)
+                                        if (mains) drawCircle(Color(0xFF3DDC84), sz.width * 0.016f, Offset(at.x + sz.width * 0.5f, at.y + sz.height * 0.90f))
+                                    }
+                                    else -> {
+                                        val openNow = live && rt.open(i.id, now)
+                                        drawImage(pictures.getValue(if (openNow) "vlocko" else "vlockc"), dstOffset = dst().first, dstSize = dst().second)
+                                    }
+                                }
                             } else if (i.kind == Kind.ALARM) {
                                 // the bell shakes and sends out sound waves while it is energised (same state that drives the sound)
                                 val ring = live && result?.coilsOn?.contains("${i.id}") == true
@@ -1055,8 +1129,8 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             groups.forEach { (name, kinds) ->
                                 Text(name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF455A64), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                                kinds.flatMap { if (it == Kind.GLAND) listOf(it to 3, it to 1) else listOf(it to 0) }.forEach { (k, phases) ->
-                                    val label = when (phases) { 3 -> "منبع ورودی سه‌فاز"; 1 -> "منبع ورودی تک‌فاز"; else -> k.title }
+                                kinds.flatMap { if (it == Kind.GLAND) listOf(it to 3, it to 1) else if (it == Kind.VOUT) listOf(it to 9) else listOf(it to 0) }.forEach { (k, phases) ->
+                                    val label = when (phases) { 3 -> "منبع ورودی سه‌فاز"; 1 -> "منبع ورودی تک‌فاز"; 9 -> "در بازکن تصویری"; else -> k.title }
                                     Surface(
                                         Modifier.fillMaxWidth().clickable { addPart(k, phases) },
                                         shape = RoundedCornerShape(10.dp), color = Color(0xFFF2F5F8), tonalElevation = 1.dp,
@@ -1354,7 +1428,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                 Stepper("فاصلهٔ قطعات", cab.deviceGap, 1, 0..50) { cab = cab.copy(deviceGap = it) }
                 TextButton({ cab = cab.copy(wires = emptyList()) }) { Text("حذف همهٔ سیم‌ها") }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("صدای موتور و زنگ", Modifier.weight(1f))
+                    Text("صدای موتور، زنگ و در بازکن", Modifier.weight(1f))
                     Switch(soundOn, { soundOn = it })
                 }
                 Text("ابعاد قطعات تقریبی و آموزشی است.", fontSize = 12.sp)
@@ -1433,7 +1507,7 @@ private fun thumbnail(k: Kind) = when (k) {
     Kind.RAIL -> "cab_rail"; Kind.DUCT -> "cab_duct"; Kind.MCB1 -> "cab_mcb1on"; Kind.MCB3 -> "cab_mcb3on"; Kind.PHASEREL -> "cab_relay"; Kind.SELECTOR -> "cab_self"; Kind.SW1, Kind.BELL -> "cab_swa"; Kind.SW2 -> "cab_swb"; Kind.SW3 -> "cab_swc"; Kind.SWX -> "cab_swd"; Kind.BULB -> "cab_bulb"; Kind.RCD -> "cab_rcdon"
     Kind.MCCB -> "cab_mccbon"; Kind.THERMAL -> "cab_thermal"; Kind.CONTACTOR -> "cab_contactor"; Kind.AUX -> "cab_aux"; Kind.TIMER -> "cab_timer2"; Kind.MOTOR -> "motor_3ph"; Kind.MOTOR1 -> "motor_1ph"; Kind.PROBE -> "cab_tester"; Kind.CAP -> "cab_cap"; Kind.PHOTO -> "cab_photo"; Kind.BLAMP -> "cab_bxlamp"; Kind.BSS -> "cab_bxss"; Kind.BSTART -> "cab_bxstart"; Kind.BSTOP -> "cab_bxstop"
     Kind.START -> "pic_pb_start"; Kind.STOP -> "pic_pb_stop"; Kind.LAMP -> "cab_lampf1"; Kind.VOLT -> "cab_voltf"; Kind.TERMINAL -> "cab_term"
-    Kind.NBAR -> "cab_nbar"; Kind.EBAR -> "cab_ebar"; Kind.GLAND -> "cab_cable3"; Kind.ALARM -> "cab_alarm"; else -> "cab_contactor"
+    Kind.NBAR -> "cab_nbar"; Kind.EBAR -> "cab_ebar"; Kind.GLAND -> "cab_cable3"; Kind.ALARM -> "cab_alarm"; Kind.VOUT -> "cab_vout"; else -> "cab_contactor"
 }
 
 /** Component art from the animated view, fitted to the footprint (drawing units = 0.1 mm). */

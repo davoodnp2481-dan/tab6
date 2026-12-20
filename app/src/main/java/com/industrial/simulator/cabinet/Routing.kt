@@ -146,7 +146,12 @@ fun Cabinet.benchRoute(w: Link): List<P>? {
         val on = parts.filter { it.rail == r.id }.sortedBy { it.x }
         r.id to on.zipWithNext().mapNotNull { (m, n) -> if (n.x - (m.x + m.w) in 3..24) (m.x + m.w + 0.5f) to (n.x - 0.5f) else null }
     }
-    fun dirOf(i: Item, p: P) = if (i.kind == Kind.BULB) (if (p.x < i.x + i.w / 2f) 3 else 1) else if (p.y < i.y + i.h / 2f) 0 else 2
+    fun dirOf(i: Item, p: P) = when (i.kind) {
+        Kind.BULB -> if (p.x < i.x + i.w / 2f) 3 else 1
+        Kind.VOUT -> 1
+        Kind.VIN, Kind.VLOCK -> 3
+        else -> if (p.y < i.y + i.h / 2f) 0 else 2
+    }
     val clear = 6f
     fun exit(i: Item, p: P): Pair<P, Int> {
         val g = group(base(i)); val d = dirOf(i, p)

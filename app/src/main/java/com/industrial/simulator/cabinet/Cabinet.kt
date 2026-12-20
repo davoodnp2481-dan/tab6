@@ -45,9 +45,15 @@ enum class Kind(val title: String, val w: Int, val h: Int, private val px: Strin
     /** Door-bell push: a wall key that only stays closed while it is held. */
     BELL("کلید زنگ", 60, 74, "0,0,100,100", "a:37,9 b:62,9"),
     /** Electric alarm bell (school bell): a 220 V load that rings while it is energised. */
-    ALARM("زنگ اخبار", 60, 104, "0,0,100,100", "L:26.2,2.5 N:73.9,2.5");
+    ALARM("زنگ اخبار", 60, 104, "0,0,100,100", "L:26.2,2.5 N:73.9,2.5"),
+    // video door phone set (see Intercom.kt)
+    VOUT("پنل بیرونی در بازکن", 100, 106, "0,0,100,100", "1:85.1,18.1 2:85.1,24.8 3:85.1,31.8 4:85.1,38.7 B1:85.1,45.7 B2:85.1,52.3 L1:85.1,60 L2:85.1,67.6 12:85.1,75.4 0:85.1,82.7"),
+    VIN("پنل داخلی در بازکن", 130, 95, "0,0,100,100", "VIDEO:7.3,18.9 PIN2:7.3,25.2 GND:7.3,31.6 AUD:7.3,37.9 BELL:7.3,44.1 L:5,71.7 N:5,77.3"),
+    VPSU("منبع تغذیه ۱۲ ولت", 72, 65, "0,0,100,100", "L:24.8,10.2 N:41,10.2 V1:59,10.2 V2:75.1,10.2"),
+    VLOCK("قفل برقی", 95, 40, "0,0,100,100", "L1:5.9,35.5 L2:5.9,59.3");
 
     val isDevice get() = this in listOf(MCB1, MCB3, CONTACTOR, TIMER, TERMINAL, RCD, PHASEREL)
+    val isIntercom get() = this == VOUT || this == VIN || this == VPSU || this == VLOCK
     val isDoor get() = this == LAMP || this == VOLT || this == SELECTOR
     /** Wall switches (touch toggles them). */
     val isWallSwitch get() = this == SW1 || this == SW2 || this == SW3 || this == SWX || this == BELL
