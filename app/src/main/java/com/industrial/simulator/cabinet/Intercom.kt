@@ -32,7 +32,11 @@ class IntercomNets(private val cab: Cabinet) {
     fun net(id: Int, t: String) = find(key(id, t))
 }
 
-data class IntercomLink(val unit: Int, val outdoor: Int, val line: Int)
+/**
+ * What the wiring between one indoor panel and one outdoor panel really carries. Each function depends only on its own wires
+ * (plus the shared ground GND-3): a cut video wire does not stop the bell, a cut lock wire only affects the lock.
+ */
+data class IntercomLink(val unit: Int, val outdoor: Int, val line: Int, val video: Boolean, val audio: Boolean, val open: Boolean)
 
 class IntercomPlan(val cab: Cabinet, coilsOn: Set<String>) {
     private val nets = IntercomNets(cab)
@@ -58,14 +62,16 @@ class IntercomPlan(val cab: Cabinet, coilsOn: Set<String>) {
         val out = ArrayList<IntercomLink>()
         for (o in outdoors.filter { it.id in outdoorPowered }) {
             val n1 = nets.net(o.id, "1"); val n2 = nets.net(o.id, "2"); val n3 = nets.net(o.id, "3"); val n4 = nets.net(o.id, "4")
-            if (!distinct(n1, n2, n3, n4)) continue
             val b1 = nets.net(o.id, "B1"); val b2 = nets.net(o.id, "B2")
-            if (!distinct(b1, b2)) continue
             for (u in cab.items.filter { it.kind == Kind.VIN && "${it.id}" in coilsOn }) {
-                if (nets.net(u.id, "VIDEO") != n1 || nets.net(u.id, "PIN2") != n2 || nets.net(u.id, "GND") != n3 || nets.net(u.id, "AUD") != n4) continue
+                // bell line: rings (and wakes) the indoor panel of the pressed button
                 val bell = nets.net(u.id, "BELL")
-                val line = when (bell) { b1 -> 1; b2 -> 2; else -> 0 }
-                if (line != 0) out += IntercomLink(u.id, o.id, line)
+                val line = if (!distinct(b1, b2)) 0 else when (bell) { b1 -> 1; b2 -> 2; else -> 0 }
+                val gnd = nets.net(u.id, "GND") == n3
+                val video = gnd && distinct(n1, n3) && nets.net(u.id, "VIDEO") == n1   // picture: VIDEO-1 and ground
+                val audio = gnd && distinct(n4, n3) && nets.net(u.id, "AUD") == n4     // voice: AUD-4 and ground
+                val open = gnd && distinct(n2, n3) && nets.net(u.id, "PIN2") == n2     // door-open command: PIN2-2 and ground
+                if (line != 0 || video || audio || open) out += IntercomLink(u.id, o.id, line, video, audio, open)
             }
         }
         links = out
@@ -84,26 +90,31 @@ class IntercomRuntime {
     val awakeUntil = HashMap<Int, Long>()
     val ringUntil = HashMap<Int, Long>()
     val lockOpenUntil = HashMap<Int, Long>()
+    /** Indoor panel -> outdoor panel that is calling it. */
+    val caller = HashMap<Int, Int>()
+    /** Outdoor panels whose lens is covered by the user's hand. */
+    val covered = HashSet<Int>()
     private val closing = HashSet<Int>()
 
-    fun reset() { awakeUntil.clear(); ringUntil.clear(); lockOpenUntil.clear(); closing.clear() }
+    fun reset() { awakeUntil.clear(); ringUntil.clear(); lockOpenUntil.clear(); caller.clear(); covered.clear(); closing.clear() }
     fun awake(id: Int, now: Long) = (awakeUntil[id] ?: 0L) > now
     fun ringing(id: Int, now: Long) = (ringUntil[id] ?: 0L) > now
     fun open(id: Int, now: Long) = (lockOpenUntil[id] ?: 0L) > now
+    fun toggleCover(outdoor: Int): Boolean { if (!covered.remove(outdoor)) covered.add(outdoor); return outdoor in covered }
 
     /** Outdoor button [line] pressed on panel [outdoor]. Returns the sound to play. */
     fun callPressed(plan: IntercomPlan, outdoor: Int, line: Int, now: Long): CabSfx {
         if (outdoor !in plan.outdoorPowered) return CabSfx.BUTTON
         val units = plan.links.filter { it.outdoor == outdoor && it.line == line }
         if (units.isEmpty()) return CabSfx.BUTTON
-        for (u in units) { awakeUntil[u.unit] = now + 25000; ringUntil[u.unit] = now + 2400 }
+        for (u in units) { awakeUntil[u.unit] = now + 25000; ringUntil[u.unit] = now + 2400; caller[u.unit] = outdoor }
         return CabSfx.CHIME
     }
 
-    /** OPEN pressed on indoor panel [unit]: works only while its screen is on and the lock is wired to the same outdoor panel. */
+    /** OPEN pressed on indoor panel [unit]: needs its screen on, the open-command wires, and a lock wired to the same outdoor panel. */
     fun openPressed(plan: IntercomPlan, unit: Int, now: Long): CabSfx? {
         if (!awake(unit, now)) return null
-        val link = plan.links.firstOrNull { it.unit == unit } ?: return null
+        val link = plan.links.firstOrNull { it.unit == unit && it.open && it.outdoor == caller[unit] } ?: return null
         val ks = plan.locks.filter { it.value == link.outdoor }.keys
         if (ks.isEmpty()) return null
         for (k in ks) { lockOpenUntil[k] = now + 4500; closing += k }

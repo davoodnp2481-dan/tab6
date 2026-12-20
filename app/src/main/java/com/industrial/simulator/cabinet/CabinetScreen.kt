@@ -263,7 +263,10 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
             kotlinx.coroutines.delay(120)
             val now = System.currentTimeMillis()
             if (rt.lockClosed(now) && soundOn) CabSound.play(CabSfx.LOCK_CLOSE)
-            camWanted = cab.items.any { it.kind == Kind.VIN && rt.awake(it.id, now) }
+            val pl = IntercomPlan(cab, result?.coilsOn ?: emptySet())
+            camWanted = cab.items.any { u ->
+                u.kind == Kind.VIN && rt.awake(u.id, now) && rt.caller[u.id].let { c -> c != null && c !in rt.covered && pl.links.any { it.unit == u.id && it.outdoor == c && it.video } }
+            }
             if (camWanted && !camGranted && !camAsked) {
                 camAsked = true
                 Toast.makeText(context, "تصویر دوربین فقط روی صفحهٔ پنل نمایش داده می‌شود و ذخیره یا ارسال نمی‌شود", Toast.LENGTH_LONG).show()
@@ -532,12 +535,17 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 val ux = (pm.x - target.x) / target.w
                                 val uy = (pm.y - target.y) / target.h
                                 val btn = when {
+                                    kind == Kind.VOUT && Math.hypot(((ux - 0.285f) * target.w).toDouble(), ((uy - 0.531f) * target.h).toDouble()) < 9.0 -> "lens"
                                     kind == Kind.VOUT && ux in 0.14f..0.52f && uy in 0.645f..0.730f -> "o1"
                                     kind == Kind.VOUT && ux in 0.14f..0.52f && uy in 0.740f..0.825f -> "o2"
                                     kind == Kind.VIN && Math.abs(ux - 0.874f) * target.w < 7f && Math.abs(uy - 0.45f) * target.h < 5.5f -> "open"
                                     else -> null
                                 }
-                                if (btn != null) {
+                                if (btn == "lens") {
+                                    // a hand over the lens: the indoor pictures go black until the hand is taken away
+                                    rt.toggleCover(target.id)
+                                    if (soundOn) CabSound.play(CabSfx.BUTTON)
+                                } else if (btn != null) {
                                     pressed = pressed + "${target.id}$btn"
                                     val plan = IntercomPlan(cab, result?.coilsOn ?: emptySet())
                                     val now = System.currentTimeMillis()
@@ -563,7 +571,7 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                 val fxm = (toMm(down.position).x - target.x) / target.w
                                 val k = if (kind == Kind.SW2) (if (fxm < 0.5f) "${key}a" else "${key}b") else key
                                 latched = if (k in latched) latched - k else latched + k
-                                CabSound.play(if (kind == Kind.SELECTOR) CabSfx.SWITCH else CabSfx.SWITCH)
+                                if (kind != Kind.PHOTO) CabSound.play(CabSfx.SWITCH)
                             }
                             if (kind == Kind.START || kind == Kind.STOP || kind == Kind.BELL) CabSound.play(CabSfx.BUTTON)
                             if (kind == Kind.MCB1 || kind == Kind.MCB3 || kind == Kind.MCCB || kind == Kind.RCD) {
@@ -845,6 +853,11 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                         drawImage(pictures.getValue("vout"), dstOffset = dst().first, dstSize = dst().second)
                                         if (live) {
                                             if (icPlan != null && i.id in icPlan.outdoorPowered) drawCircle(Color(0xFF3DDC84), sz.width * 0.014f, Offset(at.x + sz.width * 0.085f, at.y + sz.height * 0.06f))
+                                            if (i.id in rt.covered) {
+                                                val lc = Offset(at.x + sz.width * 0.285f, at.y + sz.height * 0.531f)
+                                                drawCircle(Color(0xF2000000), sz.width * 0.095f, lc)
+                                                drawRoundRect(Color(0xFFE0AC84), Offset(lc.x - sz.width * 0.05f, lc.y - sz.height * 0.03f), Size(sz.width * 0.10f, sz.height * 0.19f), androidx.compose.ui.geometry.CornerRadius(sz.width * 0.05f))
+                                            }
                                             for ((top, b) in listOf(0.654f to "o1", 0.750f to "o2")) if ("${i.id}$b" in pressed)
                                                 drawRect(Color(0x66FFFFFF), Offset(at.x + sz.width * 0.158f, at.y + sz.height * top), Size(sz.width * 0.339f, sz.height * 0.063f))
                                         }
@@ -853,21 +866,34 @@ fun CabinetScreen(lesson: Lesson? = null, bench: Boolean = false, onBack: () -> 
                                         drawImage(pictures.getValue("vin"), dstOffset = dst().first, dstSize = dst().second)
                                         if (mains) drawCircle(Color(0xFF3DDC84), sz.width * 0.008f, Offset(at.x + sz.width * 0.875f, at.y + sz.height * 0.147f))
                                         if (mains && rt.awake(i.id, now)) {
-                                            // the screen shows the visitor at the door
                                             val sx = at.x + sz.width * 0.508f; val sy = at.y + sz.height * 0.19f
                                             val sw = sz.width * 0.298f; val sh = sz.height * 0.307f
-                                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF6C8FA3), Color(0xFF2E4655)), startY = sy, endY = sy + sh), Offset(sx, sy), Size(sw, sh))
-                                            val face = selfie.frame
-                                            if (face != null) {
-                                                // a hand over the lens leaves the screen black
-                                                if (selfie.dark) drawRect(Color.Black, Offset(sx, sy), Size(sw, sh))
-                                                else {
-                                                    drawImage(face, dstOffset = IntOffset(sx.toInt(), sy.toInt()), dstSize = IntSize(sw.toInt(), sh.toInt()))
-                                                    drawRect(Color(0x1A2E7DAF), Offset(sx, sy), Size(sw, sh))
-                                                }
+                                            val caller = rt.caller[i.id]
+                                            val link = icPlan?.links?.firstOrNull { it.unit == i.id && it.outdoor == caller }
+                                            val picture = link?.video == true && caller != null && caller !in rt.covered
+                                            if (!picture) {
+                                                // no picture: video wire/ground missing, or the outdoor lens is covered
+                                                drawRect(Color(0xFF020304), Offset(sx, sy), Size(sw, sh))
                                             } else {
-                                                drawCircle(Color(0xFF16232B), sh * 0.17f, Offset(sx + sw / 2, sy + sh * 0.40f))
-                                                drawRoundRect(Color(0xFF16232B), Offset(sx + sw / 2 - sw * 0.22f, sy + sh * 0.60f), Size(sw * 0.44f, sh * 0.40f), androidx.compose.ui.geometry.CornerRadius(sh * 0.2f))
+                                                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF6C8FA3), Color(0xFF2E4655)), startY = sy, endY = sy + sh), Offset(sx, sy), Size(sw, sh))
+                                                val face = selfie.frame
+                                                if (face != null) {
+                                                    // a hand over the phone's own lens leaves the screen black
+                                                    if (selfie.dark) drawRect(Color.Black, Offset(sx, sy), Size(sw, sh))
+                                                    else {
+                                                        drawImage(face, dstOffset = IntOffset(sx.toInt(), sy.toInt()), dstSize = IntSize(sw.toInt(), sh.toInt()))
+                                                        drawRect(Color(0x1A2E7DAF), Offset(sx, sy), Size(sw, sh))
+                                                    }
+                                                } else {
+                                                    drawCircle(Color(0xFF16232B), sh * 0.17f, Offset(sx + sw / 2, sy + sh * 0.40f))
+                                                    drawRoundRect(Color(0xFF16232B), Offset(sx + sw / 2 - sw * 0.22f, sy + sh * 0.60f), Size(sw * 0.44f, sh * 0.40f), androidx.compose.ui.geometry.CornerRadius(sh * 0.2f))
+                                                }
+                                            }
+                                            if (link?.audio == true) {
+                                                // voice line connected: little sound waves in the screen corner
+                                                val wc = Offset(sx + sw * 0.90f, sy + sh * 0.12f)
+                                                for (k in 1..2) drawArc(Color(0xFF7CFF9B), -45f, 90f, false, Offset(wc.x - sw * 0.03f * k, wc.y - sw * 0.03f * k),
+                                                    Size(sw * 0.06f * k, sw * 0.06f * k), style = Stroke(sz.width * 0.004f, cap = StrokeCap.Round))
                                             }
                                             if (rt.ringing(i.id, now)) {
                                                 val pulse = ((Math.sin(spin * 4.0) + 1) / 2).toFloat()
